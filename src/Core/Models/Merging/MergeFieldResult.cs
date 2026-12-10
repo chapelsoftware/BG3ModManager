@@ -1,4 +1,4 @@
-﻿namespace DivinityModManager.Models.Merging;
+﻿﻿namespace DivinityModManager.Models.Merging;
 
 /// <summary>
 /// The merge outcome for one field (or, for list-like fields, the whole list) of a record.
@@ -34,6 +34,18 @@ public class MergeFieldResult
 	/// </summary>
 	public string Explanation { get; set; }
 
+	/// <summary>
+	/// For list-like fields and child node lists: each item with whether it was kept, added or removed, and by which mods.
+	/// Empty for whole-value fields.
+	/// </summary>
+	public List<MergeListItem> Items { get; set; }
+
+	/// <summary>
+	/// A saved decision for this field that no longer applies because the competing values changed since it was made
+	/// (e.g. a mod update). Shown as "Previously chose X". Null if there is none.
+	/// </summary>
+	public MergeDecision PreviousDecision { get; set; }
+
 	public override string ToString() => $"[MergeFieldResult] Name({Name}) Status({Status}) MergedValue({MergedValue})";
 
 	public MergeFieldResult()
@@ -42,5 +54,6 @@ public class MergeFieldResult
 		ModValues = new List<KeyValuePair<string, string>>();
 		ChosenModUUID = "";
 		Explanation = "";
+		Items = new List<MergeListItem>();
 	}
 }

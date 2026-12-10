@@ -1,4 +1,4 @@
-﻿namespace DivinityModManager.Models.Merging;
+﻿﻿namespace DivinityModManager.Models.Merging;
 
 /// <summary>
 /// A choice the user made for a field the mods disagree on. Saved so it applies again on every rebuild.
@@ -22,6 +22,11 @@ public class MergeDecision
 	/// </summary>
 	public string ContenderFingerprint { get; set; }
 
+	/// <summary>
+	/// The competing values when the choice was made, by mod UUID, so the UI can say which mod changed since.
+	/// </summary>
+	public List<KeyValuePair<string, string>> ModValues { get; set; }
+
 	public DateTimeOffset DecidedAt { get; set; }
 
 	public override string ToString() => $"[MergeDecision] RecordId({RecordId}) FieldName({FieldName}) ChosenModUUID({ChosenModUUID})";
@@ -32,5 +37,6 @@ public class MergeDecision
 		FieldName = "";
 		ChosenModUUID = "";
 		ContenderFingerprint = "";
+		ModValues = new List<KeyValuePair<string, string>>();
 	}
 }
