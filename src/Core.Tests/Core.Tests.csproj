@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<!-- Plain net8.0 (not -windows), so the tests also run on Linux and macOS. -->
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<RootNamespace>DivinityModManager.Tests</RootNamespace>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- Only code with no WPF, ReactiveUI or LSLib dependencies is compiled in here. -->
+		<Compile Include="..\Core\Enums\ModConflict*.cs" Link="Linked\Enums\%(Filename)%(Extension)" />
+		<Compile Include="..\Core\Models\Conflicts\ModConflict*.cs" Link="Linked\Models\Conflicts\%(Filename)%(Extension)" />
+		<Compile Include="..\Core\Util\DivinityModConflictDetector.cs" Link="Linked\Util\%(Filename)%(Extension)" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+		<PackageReference Include="xunit" Version="2.9.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+	</ItemGroup>
+</Project>
