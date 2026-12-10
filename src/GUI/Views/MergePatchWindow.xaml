@@ -44,10 +44,7 @@
 				<Setter Property="FontWeight" Value="Bold" />
 				<Setter Property="TextTrimming" Value="CharacterEllipsis" />
 			</Style>
-			<HierarchicalDataTemplate DataType="{x:Type vm:MergeRecordGroupViewData}" ItemsSource="{Binding Records}">
-				<TextBlock FontWeight="Bold" Text="{Binding Header}" />
-			</HierarchicalDataTemplate>
-			<DataTemplate DataType="{x:Type vm:MergeRecordViewData}">
+			<DataTemplate x:Key="MergeRecordTemplate" DataType="{x:Type vm:MergeRecordViewData}">
 				<StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
 					<TextBlock Width="18" Text="{Binding StatusSymbol}">
 						<TextBlock.Style>
@@ -69,6 +66,13 @@
 					<TextBlock Text="{Binding Title}" />
 				</StackPanel>
 			</DataTemplate>
+			<HierarchicalDataTemplate
+				x:Key="MergeRecordGroupTemplate"
+				DataType="{x:Type vm:MergeRecordGroupViewData}"
+				ItemTemplate="{StaticResource MergeRecordTemplate}"
+				ItemsSource="{Binding Records}">
+				<TextBlock FontWeight="Bold" Text="{Binding Header}" />
+			</HierarchicalDataTemplate>
 		</ResourceDictionary>
 	</Window.Resources>
 	<Grid>
@@ -157,7 +161,10 @@
 				<ColumnDefinition Width="5" />
 				<ColumnDefinition Width="*" />
 			</Grid.ColumnDefinitions>
-			<TreeView x:Name="RecordsTreeView" VirtualizingPanel.IsVirtualizing="True">
+			<TreeView
+				x:Name="RecordsTreeView"
+				ItemTemplate="{StaticResource MergeRecordGroupTemplate}"
+				VirtualizingPanel.IsVirtualizing="True">
 				<TreeView.ItemContainerStyle>
 					<Style BasedOn="{StaticResource {x:Type TreeViewItem}}" TargetType="TreeViewItem">
 						<Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=False}" />
