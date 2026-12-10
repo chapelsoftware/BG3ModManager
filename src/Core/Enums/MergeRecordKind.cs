@@ -32,5 +32,9 @@ public enum MergeRecordKind
 	/// <summary>
 	/// A localization string, keyed by its contentuid handle.
 	/// </summary>
-	LocaHandle
+	LocaHandle,
+	/// <summary>
+	/// A RootTemplates GameObjects node (a character, item or other template), keyed by MapKey.
+	/// </summary>
+	RootTemplate
 }
