@@ -39,9 +39,31 @@ public class MergePatchOrderTests
 		Assert.False(MergePatchOrder.IsPinned(new[] { "A", "CF", "Patch" }, x => x == "Patch", x => x == "CF"));
 	}
 
-	[Fact]
-	public void WithoutPatch_RemovesPatch()
+	private static List<string> Inputs(params string[] order)
 	{
-		Assert.Equal(new[] { "A", "CF" }, MergePatchOrder.WithoutPatch(new[] { "A", "Patch", "CF" }, x => x == "Patch"));
+		return MergePatchOrder.GetInputOrder(order, x => x == "Patch", x => x == "CF");
+	}
+
+	[Fact]
+	public void InputOrder_RemovesPatch()
+	{
+		Assert.Equal(new[] { "A", "CF" }, Inputs("A", "Patch", "CF"));
+	}
+
+	[Fact]
+	public void InputOrder_CompatibilityFrameworkLastWithoutPatch()
+	{
+		Assert.Equal(new[] { "A", "B", "CF" }, Inputs("A", "CF", "B"));
+	}
+
+	[Fact]
+	public void InputOrder_UnchangedByAddingAndPinningPatch()
+	{
+		// First build: the patch isn't in the order yet
+		var before = Inputs("A", "CF", "B");
+		// Adding the patch pins it, moving CF after it
+		var pinned = Pin("A", "CF", "B", "Patch");
+		Assert.Equal(new[] { "A", "B", "Patch", "CF" }, pinned);
+		Assert.Equal(before, Inputs(pinned.ToArray()));
 	}
 }

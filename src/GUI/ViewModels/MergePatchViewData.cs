@@ -125,7 +125,12 @@ public class MergePatchViewData : ReactiveObject
 		var result = await Service.BuildAsync(order, x => ResolveClashesAsync(x, owner), progress, token, analysis);
 		if (result.Success)
 		{
-			await AddPatchToModListAsync(false, token);
+			var error = await AddPatchToModListAsync(false, token);
+			if (!String.IsNullOrEmpty(error))
+			{
+				result.Success = false;
+				result.Message = $"{result.Message} {error}";
+			}
 		}
 		return result;
 	}
@@ -134,26 +139,36 @@ public class MergePatchViewData : ReactiveObject
 	/// Loads the patch pak and puts it in the mod list, replacing the previous patch. A new patch is activated;
 	/// a rebuilt one stays active or inactive as it was.
 	/// </summary>
-	public async Task AddPatchToModListAsync(bool activate, CancellationToken token)
+	/// <returns>Why the patch couldn't be added, for the user. Empty if it was added.</returns>
+	public async Task<string> AddPatchToModListAsync(bool activate, CancellationToken token)
 	{
-		var mod = await Service.LoadPatchModAsync(token);
-		await Observable.Start(() =>
+		try
 		{
-			var oldMod = Service.PatchMod;
-			var toActiveList = activate || oldMod == null || oldMod.IsActive;
-			if (oldMod != null && oldMod.UUID != mod?.UUID)
+			var mod = await Service.LoadPatchModAsync(token);
+			await Observable.Start(() =>
 			{
-				_vm.RemoveDeletedMods(new HashSet<string> { oldMod.UUID });
-			}
-			if (mod != null)
-			{
-				_vm.AddMergePatchMod(mod, toActiveList);
-			}
-			Service.SetPatchMod(mod);
-			PinPatchInActiveList();
-			_vm.UpdateOrderFromActiveMods();
-			CheckState();
-		}, RxApp.MainThreadScheduler);
+				var oldMod = Service.PatchMod;
+				var toActiveList = activate || oldMod == null || oldMod.IsActive;
+				if (oldMod != null && oldMod.UUID != mod?.UUID)
+				{
+					_vm.RemoveDeletedMods(new HashSet<string> { oldMod.UUID });
+				}
+				if (mod != null)
+				{
+					_vm.AddMergePatchMod(mod, toActiveList);
+				}
+				Service.SetPatchMod(mod);
+				PinPatchInActiveList();
+				_vm.UpdateOrderFromActiveMods();
+				CheckState();
+			}, RxApp.MainThreadScheduler);
+			return "";
+		}
+		catch (Exception ex)
+		{
+			DivinityApp.Log($"Error adding the merge patch to the mod list:\n{ex}");
+			return $"Error adding the merge patch to the mod list (refresh to load it): {ex.Message}";
+		}
 	}
 
 	/// <summary>
@@ -321,27 +336,35 @@ public class MergePatchViewData : ReactiveObject
 		var order = GetOrderedMods();
 		var filePath = dialog.FileName;
 		var check = await Observable.Start(() => Service.CheckImport(filePath, order), RxApp.TaskpoolScheduler);
-		if (!check.CanImport)
+		string message;
+		try
 		{
-			return check.Error;
-		}
-		if (!check.Comparison.IsMatch)
-		{
-			var lines = MergePatchManifestMatcher.GetSummaryLines(check.Comparison);
-			var shown = String.Join("\n", lines.Take(15)) + (lines.Count > 15 ? $"\n...and {lines.Count - 15} more" : "");
-			var answer = Xceed.Wpf.Toolkit.MessageBox.Show(owner, $"This patch was built with different mods than yours:\n\n{shown}\n\nEvery player needs the same mods, in the same order, for the patch to work. Install it anyway?",
-				"Merge Patch Doesn't Match", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, _vm.Window.MessageBoxStyle);
-			if (answer != MessageBoxResult.Yes)
+			if (!check.CanImport)
 			{
-				return "";
+				return check.Error;
+			}
+			if (!check.Comparison.IsMatch)
+			{
+				var lines = MergePatchManifestMatcher.GetSummaryLines(check.Comparison);
+				var shown = String.Join("\n", lines.Take(15)) + (lines.Count > 15 ? $"\n...and {lines.Count - 15} more" : "");
+				var answer = Xceed.Wpf.Toolkit.MessageBox.Show(owner, $"This patch was built with different mods than yours:\n\n{shown}\n\nEvery player needs the same mods, in the same order, for the patch to work. Install it anyway?",
+					"Merge Patch Doesn't Match", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No, _vm.Window.MessageBoxStyle);
+				if (answer != MessageBoxResult.Yes)
+				{
+					return "";
+				}
+			}
+			if (!Service.InstallImportedPatch(check, out message))
+			{
+				return message;
 			}
 		}
-		if (!Service.InstallImportedPatch(check, out var message))
+		finally
 		{
-			return message;
+			MergePatchService.DeleteTempCopy(check);
 		}
-		await AddPatchToModListAsync(true, CancellationToken.None);
-		return message;
+		var error = await AddPatchToModListAsync(true, CancellationToken.None);
+		return String.IsNullOrEmpty(error) ? message : $"{message} {error}";
 	}
 
 	private static string GetBannerText(MergePatchState state, bool isBusy)

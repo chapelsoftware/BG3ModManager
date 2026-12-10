@@ -99,6 +99,11 @@ public class MergePatchImportCheck
 	/// </summary>
 	public string PakPath { get; set; }
 
+	/// <summary>
+	/// True if PakPath is a temporary copy extracted from a .zip, deleted once the import is done (MergePatchService.DeleteTempCopy).
+	/// </summary>
+	public bool IsTempCopy { get; set; }
+
 	public MergePatchManifest Manifest { get; set; }
 	public MergePatchManifestComparison Comparison { get; set; }
 
@@ -109,7 +114,7 @@ public class MergePatchImportCheck
 
 	public bool CanImport => String.IsNullOrEmpty(Error) && Manifest != null;
 
-	public override string ToString() => $"[MergePatchImportCheck] PakPath({PakPath}) CanImport({CanImport}) Error({Error})";
+	public override string ToString() => $"[MergePatchImportCheck] PakPath({PakPath}) IsTempCopy({IsTempCopy}) CanImport({CanImport}) Error({Error})";
 
 	public MergePatchImportCheck()
 	{

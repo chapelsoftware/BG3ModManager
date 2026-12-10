@@ -181,12 +181,12 @@ public class MergePatchService : ReactiveObject
 	}
 
 	/// <summary>
-	/// The mods the patch is built from: the effective load order without the patch and without the base game modules
-	/// (those are read as base game data).
+	/// The mods the patch is built from: the effective load order as it will be once the patch is pinned (MergePatchOrder.GetInputOrder),
+	/// without the patch and without the base game modules (those are read as base game data).
 	/// </summary>
 	public static List<DivinityModData> GetInputMods(IEnumerable<DivinityModData> orderedMods)
 	{
-		return orderedMods.Where(x => !x.IsMergePatch && !x.IsLarianMod).ToList();
+		return MergePatchOrder.GetInputOrder(orderedMods.Where(x => !x.IsLarianMod), x => x.IsMergePatch, x => x.IsCompatibilityFramework);
 	}
 
 	public static MergePatchSourceMod ToSourceMod(DivinityModData mod)
@@ -914,9 +914,9 @@ public class MergePatchService : ReactiveObject
 					check.Error = "The archive doesn't contain a merge patch (.pak).";
 					return check;
 				}
-				var tempPath = Path.Join(Path.GetTempPath(), $"BG3MM_ImportedPatch_{Guid.NewGuid():N}.pak");
-				entry.ExtractToFile(tempPath, true);
-				check.PakPath = tempPath;
+				check.PakPath = Path.Join(Path.GetTempPath(), $"BG3MM_ImportedPatch_{Guid.NewGuid():N}.pak");
+				check.IsTempCopy = true;
+				entry.ExtractToFile(check.PakPath, true);
 			}
 			else
 			{
@@ -941,7 +941,31 @@ public class MergePatchService : ReactiveObject
 	}
 
 	/// <summary>
+	/// Deletes the temporary pak CheckImport extracted from a .zip, if there is one. The picked file itself is never deleted.
+	/// Call when the import is done, whether it was installed, declined or failed.
+	/// </summary>
+	public static void DeleteTempCopy(MergePatchImportCheck check)
+	{
+		if (check == null || !check.IsTempCopy || String.IsNullOrEmpty(check.PakPath))
+		{
+			return;
+		}
+		try
+		{
+			if (File.Exists(check.PakPath))
+			{
+				File.Delete(check.PakPath);
+			}
+		}
+		catch (Exception ex)
+		{
+			DivinityApp.Log($"Error deleting the temporary merge patch '{check.PakPath}':\n{ex}");
+		}
+	}
+
+	/// <summary>
 	/// Installs a checked shared patch as Mods/BG3MM_MergedPatch.pak, keeping the current patch as a .bak.
+	/// Doesn't delete the temporary copy (DeleteTempCopy).
 	/// </summary>
 	public bool InstallImportedPatch(MergePatchImportCheck check, out string message)
 	{
@@ -953,10 +977,6 @@ public class MergePatchService : ReactiveObject
 				File.Copy(PatchPath, PatchPath + LslibMergePatchWriter.BackupExtension, true);
 			}
 			File.Copy(check.PakPath, PatchPath, true);
-			if (check.PakPath.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
-			{
-				File.Delete(check.PakPath);
-			}
 			message = $"Imported the merge patch v{MergePatchLayout.FormatVersion(check.Manifest.Version64)}.";
 			return true;
 		}

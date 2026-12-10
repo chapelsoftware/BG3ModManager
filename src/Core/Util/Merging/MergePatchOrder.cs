@@ -17,6 +17,11 @@ public static class MergePatchOrder
 		{
 			return items;
 		}
+		return Pin(items, isPatch, isCompatibilityFramework);
+	}
+
+	private static List<T> Pin<T>(List<T> items, Func<T, bool> isPatch, Func<T, bool> isCompatibilityFramework)
+	{
 		var result = new List<T>(items.Count);
 		var pinned = new List<T>();
 		var last = new List<T>();
@@ -57,10 +62,12 @@ public static class MergePatchOrder
 	}
 
 	/// <summary>
-	/// The order the patch is built from: the load order without the patch itself.
+	/// The order the patch is built from: the load order as it will be once the patch is pinned (Compatibility Framework last),
+	/// without the patch itself. This is the same whether or not the patch is in the order yet, so adding the patch after a build
+	/// doesn't change the inputs.
 	/// </summary>
-	public static List<T> WithoutPatch<T>(IEnumerable<T> order, Func<T, bool> isPatch)
+	public static List<T> GetInputOrder<T>(IEnumerable<T> order, Func<T, bool> isPatch, Func<T, bool> isCompatibilityFramework)
 	{
-		return order.Where(x => !isPatch(x)).ToList();
+		return Pin(order.ToList(), isPatch, isCompatibilityFramework).Where(x => !isPatch(x)).ToList();
 	}
 }
