@@ -500,6 +500,61 @@ public class LayeredRecordStoreTests
 		Assert.Equal(2, conflict.Contenders.Count);
 	}
 
+	private static string OrderedTemplate(string fileVersion, string stats, bool reordered)
+	{
+		var tags = reordered
+			? "<node id=\"Tag\"><attribute id=\"Object\" type=\"guid\" value=\"t2\"/></node><node id=\"Tag\"><attribute id=\"Object\" type=\"guid\" value=\"t1\"/></node>"
+			: "<node id=\"Tag\"><attribute id=\"Object\" type=\"guid\" value=\"t1\"/></node><node id=\"Tag\"><attribute id=\"Object\" type=\"guid\" value=\"t2\"/></node>";
+		var tagsNode = $"<node id=\"Tags\"><children>{tags}</children></node>";
+		var bounds = "<node id=\"Bounds\"><attribute id=\"Height\" type=\"float\" value=\"2\"/></node>";
+		var children = reordered ? tagsNode + bounds : bounds + tagsNode;
+		return "<save><region id=\"Templates\"><node id=\"Templates\"><children><node id=\"GameObjects\">" +
+			"<attribute id=\"MapKey\" type=\"FixedString\" value=\"c56bbf29-0000-0000-0000-000000000001\"/><attribute id=\"Name\" type=\"LSString\" value=\"Axe\"/>" +
+			$"<attribute id=\"Stats\" type=\"FixedString\" value=\"{stats}\"/><attribute id=\"_OriginalFileVersion_\" type=\"int64\" value=\"{fileVersion}\"/>" +
+			$"<children>{children}</children></node></children></node></region></save>";
+	}
+
+	[Fact]
+	public void RootTemplate_ModOnlyReorderingChildren_FoldsIntoBase()
+	{
+		var vanilla = TestFileSource.BaseGame("Shared").Add("Public/Shared/RootTemplates/_merged.lsf", OrderedTemplate(BaseFileVersion, "Axe_Stats", false));
+		// A lists the children (and the keyed tags) in another order and re-saves; only B really changes the template.
+		var a = TemplateMod("A", OrderedTemplate(NewerFileVersion, "Axe_Stats", true));
+		var b = TemplateMod("B", OrderedTemplate(BaseFileVersion, "Axe_Stats_Hard", false));
+
+		Assert.Empty(new LayeredRecordStore(new[] { vanilla }, new[] { a, b }).FindConflicts());
+	}
+
+	[Fact]
+	public void AreEquivalent_KindRules_KeyedChildrenAsSetsUnlessOrdered()
+	{
+		var rules = MergeRulesLoader.CreateDefault();
+		MergeRecord Template(params MergeChildNode[] children) => MergeTestRecords.Node(MergeRecordKind.RootTemplate, "t", "GameObjects", new[] { "Name", "X" }, children);
+		MergeChildNode Tags(params string[] tags) => MergeTestRecords.Child("Tags", Array.Empty<string>(), tags.Select(x => MergeTestRecords.Child("Tag", new[] { "Object", x })).ToArray());
+		MergeChildNode Skills(params string[] spells) => MergeTestRecords.Child("SkillList", Array.Empty<string>(), spells.Select(x => MergeTestRecords.Child("Skill", new[] { "Spell", x })).ToArray());
+		MergeChildNode Indices(params string[] indices) => MergeTestRecords.Child("Indices", Array.Empty<string>(), indices.Select(x => MergeTestRecords.Child("Index", new[] { "Object", x })).ToArray());
+		var kindRules = rules.GetKindRules(MergeRecordKind.RootTemplate);
+
+		Assert.True(LayeredRecordStore.AreEquivalent(Template(Tags("t1", "t2"), Skills("s1")), Template(Skills("s1"), Tags("t2", "t1")), kindRules));
+		Assert.False(LayeredRecordStore.AreEquivalent(Template(Tags("t1", "t2")), Template(Tags("t2", "t1"))));
+		// Children with no key keep their order, and so do keyed children the rules keep in order.
+		Assert.False(LayeredRecordStore.AreEquivalent(Template(Skills("s1", "s2")), Template(Skills("s2", "s1")), kindRules));
+		Assert.False(LayeredRecordStore.AreEquivalent(Template(Indices("1", "2")), Template(Indices("2", "1")), kindRules));
+		Assert.False(LayeredRecordStore.AreEquivalent(Template(Tags("t1", "t2")), Template(Tags("t1", "t3")), kindRules));
+	}
+
+	[Fact]
+	public void Progression_ReorderedSubClasses_StillConflict()
+	{
+		var vanilla = TestFileSource.BaseGame("Shared").Add("Public/Shared/Progressions/Progressions.lsx", Progression("p1", "s1", "s2"));
+		var a = TestFileSource.Mod("A").Add("Public/A/Progressions/Progressions.lsx", Progression("p1", "s2", "s1"));
+		var b = TestFileSource.Mod("B").Add("Public/B/Progressions/Progressions.lsx", Progression("p1", "s1", "s2", "s3"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { vanilla }, new[] { a, b }).FindConflicts());
+
+		Assert.Equal(new[] { "A-uuid", "B-uuid" }, conflict.Contenders.Select(x => x.ModUUID));
+	}
+
 	[Fact]
 	public void Race_MergedIntoRowsIgnored_ReplacementsConflict()
 	{

@@ -109,6 +109,7 @@
 			"MetadataFields": [],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -155,6 +156,7 @@
 			],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -212,6 +214,9 @@
 				}
 			],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [
+				"SubClass"
+			],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -231,6 +236,7 @@
 				}
 			],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -259,6 +265,7 @@
 			],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -272,6 +279,7 @@
 			],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -283,6 +291,7 @@
 			"MetadataFields": [],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -299,6 +308,11 @@
 				"UUID",
 				"MapKey",
 				"Object"
+			],
+			"OrderedChildIds": [
+				"Index",
+				"tile",
+				"Script"
 			],
 			"AppendFlagField": "",
 			"Labels": [
@@ -486,6 +500,21 @@
 				"Object",
 				"UUID"
 			],
+			"OrderedChildIds": [
+				"EyeColors",
+				"HairColors",
+				"SkinColors",
+				"TattooColors",
+				"MakeupColors",
+				"LipsMakeupColors",
+				"HairHighlightColors",
+				"HairGrayingColors",
+				"HornColors",
+				"HornTipColors",
+				"Visuals",
+				"Gods",
+				"ExcludedGods"
+			],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -497,6 +526,7 @@
 			"MetadataFields": [],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "CanMerge",
 			"Labels": []
 		},
@@ -508,6 +538,7 @@
 			"MetadataFields": [],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		},
@@ -519,6 +550,7 @@
 			"MetadataFields": [],
 			"ChildKeys": [],
 			"FallbackChildKeyAttributes": [],
+			"OrderedChildIds": [],
 			"AppendFlagField": "",
 			"Labels": []
 		}

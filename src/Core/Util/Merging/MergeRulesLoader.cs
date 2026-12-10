@@ -124,6 +124,8 @@ public static class MergeRulesLoader
 		progression.IdentityFields.Add("Level");
 		progression.IdentityFields.Add("TableUUID");
 		progression.ChildKeys.Add(ChildKey("SubClass", "Object", "subclasses"));
+		// Subclasses are listed in this order when choosing one.
+		progression.OrderedChildIds.Add("SubClass");
 		rules.Kinds.Add(progression);
 
 		var classDescription = LsxKind(MergeRecordKind.ClassDescription);
@@ -141,6 +143,9 @@ public static class MergeRulesLoader
 		// Top-level attributes 3-way; each top-level child compared as a whole subtree.
 		var rootTemplate = LsxKind(MergeRecordKind.RootTemplate);
 		rootTemplate.FallbackChildKeyAttributes.AddRange(new[] { "UUID", "MapKey", "Object" });
+		// Keyed children whose order may mean something: index lists (Object 1, 2, 3...), tile grids and attached scripts.
+		// Everything else keyed (tags, statuses, map entries, treasure tables, prefab children...) is a set.
+		rootTemplate.OrderedChildIds.AddRange(new[] { "Index", "tile", "Script" });
 		rootTemplate.Labels.Add(Label("VisualTemplate", "appearance"));
 		rootTemplate.Labels.Add(Label("CharacterVisualResourceID", "appearance"));
 		rootTemplate.Labels.Add(Label("PhysicsTemplate", "physics"));
@@ -185,6 +190,8 @@ public static class MergeRulesLoader
 		race.ChildKeys.Add(ChildKey("Visuals", "Object", "visuals"));
 		race.ChildKeys.Add(ChildKey("Gods", "Object", "gods"));
 		race.ChildKeys.Add(ChildKey("ExcludedGods", "Object", "excluded gods"));
+		// Character creation shows colours, visuals and gods in file order; only Tags are a plain set.
+		race.OrderedChildIds.AddRange(race.ChildKeys.Select(x => x.NodeId).Where(x => x != "Tags"));
 		rules.Kinds.Add(race);
 
 		var treasureTable = new MergeKindRules { Kind = MergeRecordKind.TreasureTable, AppendFlagField = "CanMerge" };
@@ -223,6 +230,7 @@ public static class MergeRulesLoader
 			kind.MetadataFields ??= new List<string>();
 			kind.ChildKeys ??= new List<MergeChildKeyRule>();
 			kind.FallbackChildKeyAttributes ??= new List<string>();
+			kind.OrderedChildIds ??= new List<string>();
 			kind.AppendFlagField ??= "";
 			kind.Labels ??= new List<MergeFieldLabel>();
 			foreach (var field in kind.ListFields)

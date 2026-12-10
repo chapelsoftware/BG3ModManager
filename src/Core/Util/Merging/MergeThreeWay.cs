@@ -51,8 +51,21 @@ public static class MergeThreeWay
 	/// <param name="getClashKey">
 	/// Optional. Different items with the same non-null key are about the same thing; they clash unless one version has them together.
 	/// </param>
-	public static MergeSetResult<T> MergeSet<T>(IReadOnlyList<T> baseItems, IReadOnlyList<IReadOnlyList<T>> modItems, Func<T, string> getText, Func<T, string> getClashKey = null)
+	/// <param name="ordered">
+	/// False if the order of the items doesn't matter: a version that only reorders them doesn't change the list, and the merged
+	/// order is always base order, then additions.
+	/// </param>
+	public static MergeSetResult<T> MergeSet<T>(IReadOnlyList<T> baseItems, IReadOnlyList<IReadOnlyList<T>> modItems, Func<T, string> getText, Func<T, string> getClashKey = null, bool ordered = true)
 	{
+		bool same(List<string> a, List<string> b)
+		{
+			if (ordered)
+			{
+				return a.SequenceEqual(b, StringComparer.Ordinal);
+			}
+			return a.Count == b.Count && a.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(b.OrderBy(x => x, StringComparer.Ordinal), StringComparer.Ordinal);
+		}
+
 		var result = new MergeSetResult<T> { Status = MergeStatus.Unchanged };
 		var baseList = baseItems ?? new List<T>();
 		var mods = modItems.Select(x => x ?? new List<T>()).ToList();
@@ -64,7 +77,7 @@ public static class MergeThreeWay
 
 		for (var i = 0; i < mods.Count; i++)
 		{
-			if (!modTexts[i].SequenceEqual(baseTexts, StringComparer.Ordinal))
+			if (!same(modTexts[i], baseTexts))
 			{
 				result.ChangedBy.Add(i);
 			}
@@ -134,12 +147,12 @@ public static class MergeThreeWay
 		}
 
 		var firstTexts = modTexts[result.ChangedBy[0]];
-		var allSame = result.ChangedBy.All(i => modTexts[i].SequenceEqual(firstTexts, StringComparer.Ordinal));
+		var allSame = result.ChangedBy.All(i => same(modTexts[i], firstTexts));
 		if (allSame)
 		{
-			// One change, or the same change several times: use it as-is, keeping that mod's order.
+			// One change, or the same change several times: use it as-is, keeping that mod's order if the order matters.
 			result.Status = result.ChangedBy.Count == 1 ? MergeStatus.Unchanged : MergeStatus.AutoMerged;
-			result.Items = mods[result.ChangedBy[0]].ToList();
+			result.Items = ordered ? mods[result.ChangedBy[0]].ToList() : result.Union.ToList();
 			result.ClashGroups.Clear();
 			return result;
 		}

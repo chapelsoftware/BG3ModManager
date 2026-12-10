@@ -65,6 +65,23 @@ public class MergeLsxNodeTests
 	}
 
 	[Fact]
+	public void ClassDescription_ReorderedTags_AreNotAChange_MergedInBaseOrder()
+	{
+		MergeRecord Class(params string[] tags) =>
+			Node(MergeRecordKind.ClassDescription, "class-wizard", "ClassDescription", new[] { "Name", "Wizard", "UUID", "class-wizard" }, tags.Select(x => Child("Tags", new[] { "Object", x })).ToArray());
+
+		var reorderOnly = Merge(Class("t1", "t2"), A(Class("t2", "t1")), B(Class("t1", "t2", "t-b")));
+		Assert.Equal(MergeStatus.Unchanged, reorderOnly.GetField("Tags").Status);
+		Assert.Equal(new[] { "t1", "t2", "t-b" }, reorderOnly.Merged.Children.Select(x => x.Fields[0].Value));
+
+		var b = Class("t1", "t2", "t-a");
+		b.Fields.Add(Field("SpellCastingAbility", "5"));
+		var sameAdditions = Merge(Class("t1", "t2"), A(Class("t-a", "t2", "t1")), B(b));
+		Assert.Equal(MergeStatus.AutoMerged, sameAdditions.GetField("Tags").Status);
+		Assert.Equal(new[] { "t1", "t2", "t-a" }, sameAdditions.Merged.Children.Select(x => x.Fields[0].Value));
+	}
+
+	[Fact]
 	public void Feat_PassivesAndSelectorsAreSets()
 	{
 		MergeRecord Feat(string passives, string selectors) =>

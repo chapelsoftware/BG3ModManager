@@ -42,6 +42,13 @@ public class MergeKindRules
 	public List<string> FallbackChildKeyAttributes { get; set; }
 
 	/// <summary>
+	/// Child node ids whose keyed siblings keep their order (e.g. a Race's colours, shown in that order in character creation).
+	/// Other keyed children are compared as a set, matched by node id and key. Children with no key always keep their order among
+	/// siblings with the same node id; the order between different node ids never matters (LSLib groups children by node id).
+	/// </summary>
+	public List<string> OrderedChildIds { get; set; }
+
+	/// <summary>
 	/// A field that, set to "1", makes the game add the record to the earlier definition instead of replacing it (TreasureTable CanMerge).
 	/// Empty if the kind has none.
 	/// </summary>
@@ -60,6 +67,8 @@ public class MergeKindRules
 
 	public bool IsMetadataField(string name) => MetadataFields.Contains(name);
 
+	public bool IsOrderedChild(string nodeId) => OrderedChildIds.Contains(nodeId);
+
 	public override string ToString() => $"[MergeKindRules] Kind({Kind}) ListFields({ListFields.Count}) ChildKeys({ChildKeys.Count})";
 
 	public MergeKindRules()
@@ -70,6 +79,7 @@ public class MergeKindRules
 		MetadataFields = new List<string>();
 		ChildKeys = new List<MergeChildKeyRule>();
 		FallbackChildKeyAttributes = new List<string>();
+		OrderedChildIds = new List<string>();
 		AppendFlagField = "";
 		Labels = new List<MergeFieldLabel>();
 	}

@@ -60,6 +60,37 @@ public static class MergeChildNodes
 	}
 
 	/// <summary>
+	/// The children in an order that doesn't depend on how the file happened to list them: grouped by node id, keyed children by key
+	/// unless the rules keep their order (MergeKindRules.OrderedChildIds), unkeyed children in their own order. Two lists that mean
+	/// the same to the game give the same order. The list isn't changed.
+	/// </summary>
+	public static List<MergeChildNode> GetCanonicalOrder(List<MergeChildNode> children, MergeKindRules rules)
+	{
+		return children
+			.Select((node, index) => new { Node = node, Index = index, Key = rules != null && rules.IsOrderedChild(node.Id) ? "" : GetKey(node, rules) })
+			.OrderBy(x => x.Node.Id, StringComparer.Ordinal)
+			.ThenBy(x => x.Key, StringComparer.Ordinal)
+			.ThenBy(x => x.Index)
+			.Select(x => x.Node)
+			.ToList();
+	}
+
+	/// <summary>
+	/// Like GetSignature, but with attributes by name and children in canonical order (GetCanonicalOrder), so versions that only
+	/// list things in a different order have the same signature.
+	/// </summary>
+	public static string GetCanonicalSignature(MergeChildNode node, MergeKindRules rules)
+	{
+		var fields = String.Join(", ", node.Fields.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => $"{x.Name}={x.Value}"));
+		var signature = $"{node.Id}{{{fields}}}";
+		if (node.Children.Count > 0)
+		{
+			signature += "[" + String.Join(", ", GetCanonicalOrder(node.Children, rules).Select(x => GetCanonicalSignature(x, rules))) + "]";
+		}
+		return signature;
+	}
+
+	/// <summary>
 	/// A short description of a child for the UI: its key if that's all it holds, otherwise its signature.
 	/// </summary>
 	public static string GetDisplay(MergeChildNode node, MergeKindRules rules)

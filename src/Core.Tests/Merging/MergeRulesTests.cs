@@ -70,6 +70,10 @@ public class MergeRulesTests
 		Assert.Equal(new[] { "_OriginalFileVersion_" }, rules.GetKindRules(MergeRecordKind.RootTemplate).MetadataFields);
 		Assert.True(rules.GetKindRules(MergeRecordKind.Progression).IsMetadataField("_OriginalFileVersion_"));
 		Assert.Empty(rules.GetKindRules(MergeRecordKind.StatsEntry).MetadataFields);
+		Assert.Equal(new[] { "SubClass" }, rules.GetKindRules(MergeRecordKind.Progression).OrderedChildIds);
+		Assert.True(rules.GetKindRules(MergeRecordKind.Race).IsOrderedChild("EyeColors"));
+		Assert.False(rules.GetKindRules(MergeRecordKind.Race).IsOrderedChild("Tags"));
+		Assert.Equal(new[] { "Index", "tile", "Script" }, rules.GetKindRules(MergeRecordKind.RootTemplate).OrderedChildIds);
 		Assert.Equal("Compatibility Framework", Assert.Single(rules.CooperativeMods).Name);
 		Assert.True(rules.IsCooperativeMod("67fbbd53-7c7d-4cfa-9409-6d737b4d92a9"));
 		Assert.False(rules.IsCooperativeMod(""));
