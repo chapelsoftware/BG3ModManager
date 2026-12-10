@@ -158,6 +158,29 @@ public static class MergePakFileReader
 	}
 
 	/// <summary>
+	/// Converts LSX text to a binary .lsf file, using the same BG3 settings LSLib uses when saving resources.
+	/// </summary>
+	public static byte[] ConvertLsxToLsf(string lsx)
+	{
+		Resource resource;
+		using (var input = new MemoryStream(Encoding.UTF8.GetBytes(lsx)))
+		{
+			resource = ResourceUtils.LoadResource(input, ResourceFormat.LSX, _loadParams);
+		}
+
+		using var output = new MemoryStream();
+		var writer = new LSFWriter(output)
+		{
+			Version = _conversionParams.LSF,
+			MetadataFormat = _conversionParams.MetadataFormat ?? resource.MetadataFormat ?? LSFMetadataFormat.None,
+			Compression = _conversionParams.Compression,
+			CompressionLevel = _conversionParams.CompressionLevel
+		};
+		writer.Write(resource);
+		return output.ToArray();
+	}
+
+	/// <summary>
 	/// Decodes UTF-8 text, dropping a byte order mark if there is one.
 	/// </summary>
 	private static string DecodeText(byte[] data)

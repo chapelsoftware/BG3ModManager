@@ -23,6 +23,7 @@ public class LslibMergePatchWriter : IMergePatchWriter
 	private static readonly UTF8Encoding _utf8NoBom = new UTF8Encoding(false);
 
 	public const string LocaXmlExtension = ".loca.xml";
+	public const string LsfLsxExtension = ".lsf.lsx";
 	public const string TempExtension = ".tmp";
 	public const string BackupExtension = ".bak";
 
@@ -80,7 +81,8 @@ public class LslibMergePatchWriter : IMergePatchWriter
 	}
 
 	/// <summary>
-	/// The pak entries for the given files, sorted by path. *.loca.xml files are converted to binary .loca, dropping the .xml.
+	/// The pak entries for the given files, sorted by path. *.loca.xml files are converted to binary .loca, dropping the .xml,
+	/// and *.lsf.lsx files are converted to binary .lsf, dropping the .lsx.
 	/// </summary>
 	public static List<PackageBuildInputFile> CreateInputFiles(IReadOnlyDictionary<string, string> files)
 	{
@@ -94,6 +96,11 @@ public class LslibMergePatchWriter : IMergePatchWriter
 			{
 				path = path[..^".xml".Length];
 				body = MergePakFileReader.ConvertXmlToLoca(kvp.Value ?? "");
+			}
+			else if (path.EndsWith(LsfLsxExtension, SCOMP))
+			{
+				path = path[..^".lsx".Length];
+				body = MergePakFileReader.ConvertLsxToLsf(kvp.Value ?? "");
 			}
 			else
 			{
