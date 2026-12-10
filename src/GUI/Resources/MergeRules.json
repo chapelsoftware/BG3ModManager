@@ -1,0 +1,500 @@
+﻿{
+	"Version": 1,
+	"CooperativeMods": [
+		{
+			"UUID": "",
+			"Name": "Compatibility Framework",
+			"LoadAfterPatch": true,
+			"Notes": "Applies list and progression changes from other mods at runtime. Its UUID is a placeholder until confirmed from its meta.lsx."
+		}
+	],
+	"CooperativeConfigPaths": [
+		"Mods/*/ScriptExtender/CompatibilityFrameworkConfig.json",
+		"Mods/*/ScriptExtender/CompatibilityFrameworkConfig.yaml",
+		"Mods/*/ScriptExtender/CompatibilityFrameworkConfig.yml"
+	],
+	"LocaTextField": "Text",
+	"LocaVersionField": "Version",
+	"Kinds": [
+		{
+			"Kind": "StatsEntry",
+			"ListFields": [
+				{
+					"Name": "Passives",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "PassivesOnEquip",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "PassivesMainHand",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "PassivesOffHand",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "StatusOnEquip",
+					"Noun": "statuses",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "ContainerSpells",
+					"Noun": "spells",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "PersonalStatusImmunities",
+					"Noun": "status immunities",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "StatusGroups",
+					"Noun": "status groups",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "SpellFlags",
+					"Noun": "spell flags",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "StatusPropertyFlags",
+					"Noun": "status flags",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Flags",
+					"Noun": "flags",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Weapon Properties",
+					"Noun": "weapon properties",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Proficiency Group",
+					"Noun": "proficiencies",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "RemoveEvents",
+					"Noun": "remove events",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				}
+			],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "List",
+			"ListFields": [
+				{
+					"Name": "Spells",
+					"Noun": "spells",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Passives",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Skills",
+					"Noun": "skills",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Abilities",
+					"Noun": "abilities",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Items",
+					"Noun": "items",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				}
+			],
+			"IdentityFields": [],
+			"CooperativeFields": [
+				"MergedInto"
+			],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "Progression",
+			"ListFields": [
+				{
+					"Name": "PassivesAdded",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "PassivesRemoved",
+					"Noun": "removed passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Boosts",
+					"Noun": "boosts",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": [
+						{
+							"Function": "ActionResource",
+							"Args": [
+								0,
+								2
+							]
+						}
+					]
+				},
+				{
+					"Name": "Selectors",
+					"Noun": "choices",
+					"ClashKeyArgs": [
+						0
+					],
+					"FunctionClashKeys": []
+				}
+			],
+			"IdentityFields": [
+				"Level",
+				"TableUUID"
+			],
+			"CooperativeFields": [],
+			"ChildKeys": [
+				{
+					"NodeId": "SubClass",
+					"KeyAttribute": "Object",
+					"Noun": "subclasses"
+				}
+			],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "ClassDescription",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [
+				{
+					"NodeId": "Tags",
+					"KeyAttribute": "Object",
+					"Noun": "tags"
+				}
+			],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "Feat",
+			"ListFields": [
+				{
+					"Name": "PassivesAdded",
+					"Noun": "passives",
+					"ClashKeyArgs": [],
+					"FunctionClashKeys": []
+				},
+				{
+					"Name": "Selectors",
+					"Noun": "choices",
+					"ClashKeyArgs": [
+						0
+					],
+					"FunctionClashKeys": []
+				}
+			],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "ActionResource",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "LocaHandle",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "RootTemplate",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [
+				"UUID",
+				"MapKey",
+				"Object"
+			],
+			"AppendFlagField": "",
+			"Labels": [
+				{
+					"Name": "VisualTemplate",
+					"Label": "appearance"
+				},
+				{
+					"Name": "CharacterVisualResourceID",
+					"Label": "appearance"
+				},
+				{
+					"Name": "PhysicsTemplate",
+					"Label": "physics"
+				},
+				{
+					"Name": "Icon",
+					"Label": "icon"
+				},
+				{
+					"Name": "DisplayName",
+					"Label": "name"
+				},
+				{
+					"Name": "Description",
+					"Label": "description"
+				},
+				{
+					"Name": "Stats",
+					"Label": "stats entry"
+				},
+				{
+					"Name": "Equipment",
+					"Label": "equipment"
+				},
+				{
+					"Name": "SpellSet",
+					"Label": "spells"
+				},
+				{
+					"Name": "Race",
+					"Label": "race"
+				},
+				{
+					"Name": "Title",
+					"Label": "title"
+				},
+				{
+					"Name": "Tags",
+					"Label": "tags"
+				},
+				{
+					"Name": "InventoryList",
+					"Label": "inventory"
+				},
+				{
+					"Name": "Treasures",
+					"Label": "loot"
+				},
+				{
+					"Name": "TradeTreasures",
+					"Label": "trade goods"
+				},
+				{
+					"Name": "SkillList",
+					"Label": "spells"
+				},
+				{
+					"Name": "StatusList",
+					"Label": "statuses"
+				},
+				{
+					"Name": "Scripts",
+					"Label": "scripts"
+				},
+				{
+					"Name": "OnUsePeaceActions",
+					"Label": "use actions"
+				},
+				{
+					"Name": "OnDestroyActions",
+					"Label": "destroy actions"
+				},
+				{
+					"Name": "ExcludeInDifficulty",
+					"Label": "difficulty exclusions"
+				},
+				{
+					"Name": "OnlyInDifficulty",
+					"Label": "difficulty restrictions"
+				},
+				{
+					"Name": "Visual",
+					"Label": "appearance"
+				},
+				{
+					"Name": "GameMaster",
+					"Label": "game master settings"
+				}
+			]
+		},
+		{
+			"Kind": "Race",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [
+				"MergedInto"
+			],
+			"ChildKeys": [
+				{
+					"NodeId": "Tags",
+					"KeyAttribute": "Object",
+					"Noun": "tags"
+				},
+				{
+					"NodeId": "EyeColors",
+					"KeyAttribute": "Object",
+					"Noun": "eye colours"
+				},
+				{
+					"NodeId": "HairColors",
+					"KeyAttribute": "Object",
+					"Noun": "hair colours"
+				},
+				{
+					"NodeId": "SkinColors",
+					"KeyAttribute": "Object",
+					"Noun": "skin colours"
+				},
+				{
+					"NodeId": "TattooColors",
+					"KeyAttribute": "Object",
+					"Noun": "tattoo colours"
+				},
+				{
+					"NodeId": "MakeupColors",
+					"KeyAttribute": "Object",
+					"Noun": "make-up colours"
+				},
+				{
+					"NodeId": "LipsMakeupColors",
+					"KeyAttribute": "Object",
+					"Noun": "lip colours"
+				},
+				{
+					"NodeId": "HairHighlightColors",
+					"KeyAttribute": "Object",
+					"Noun": "hair highlight colours"
+				},
+				{
+					"NodeId": "HairGrayingColors",
+					"KeyAttribute": "Object",
+					"Noun": "hair greying colours"
+				},
+				{
+					"NodeId": "HornColors",
+					"KeyAttribute": "Object",
+					"Noun": "horn colours"
+				},
+				{
+					"NodeId": "HornTipColors",
+					"KeyAttribute": "Object",
+					"Noun": "horn tip colours"
+				},
+				{
+					"NodeId": "Visuals",
+					"KeyAttribute": "Object",
+					"Noun": "visuals"
+				},
+				{
+					"NodeId": "Gods",
+					"KeyAttribute": "Object",
+					"Noun": "gods"
+				},
+				{
+					"NodeId": "ExcludedGods",
+					"KeyAttribute": "Object",
+					"Noun": "excluded gods"
+				}
+			],
+			"FallbackChildKeyAttributes": [
+				"Object",
+				"UUID"
+			],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "TreasureTable",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "CanMerge",
+			"Labels": []
+		},
+		{
+			"Kind": "Equipment",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		},
+		{
+			"Kind": "ItemCombo",
+			"ListFields": [],
+			"IdentityFields": [],
+			"CooperativeFields": [],
+			"ChildKeys": [],
+			"FallbackChildKeyAttributes": [],
+			"AppendFlagField": "",
+			"Labels": []
+		}
+	]
+}
