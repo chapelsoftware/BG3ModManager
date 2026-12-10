@@ -491,7 +491,7 @@ public class MergePatchWindowViewModel : ReactiveObject
 		StartProgress("Building the merge patch...");
 		try
 		{
-			var result = await _data.BuildAsync(OwnerWindow, ReportProgress, _cancelToken.Token);
+			var result = await _data.BuildAsync(OwnerWindow, ReportProgress, _cancelToken.Token, null, true);
 			if (result.Analysis != null)
 			{
 				SetAnalysis(result.Analysis);

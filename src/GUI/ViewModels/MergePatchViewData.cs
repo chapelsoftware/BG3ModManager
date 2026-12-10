@@ -119,13 +119,14 @@ public class MergePatchViewData : ReactiveObject
 	/// </summary>
 	/// <param name="owner">The window the step-through dialog belongs to.</param>
 	/// <param name="analysis">Results already reviewed in the Merge Patch window. Optional.</param>
-	public async Task<MergePatchBuildResult> BuildAsync(Window owner, Action<double, string> progress, CancellationToken token, MergePatchAnalysis analysis = null)
+	/// <param name="activate">Put the patch in the active load order even if it was inactive (an explicit Build from the Merge Patch window).</param>
+	public async Task<MergePatchBuildResult> BuildAsync(Window owner, Action<double, string> progress, CancellationToken token, MergePatchAnalysis analysis = null, bool activate = false)
 	{
 		var order = await Observable.Start(GetOrderedMods, RxApp.MainThreadScheduler);
 		var result = await Service.BuildAsync(order, x => ResolveClashesAsync(x, owner), progress, token, analysis);
 		if (result.Success)
 		{
-			var error = await AddPatchToModListAsync(false, token);
+			var error = await AddPatchToModListAsync(activate, token);
 			if (!String.IsNullOrEmpty(error))
 			{
 				result.Success = false;
