@@ -37,6 +37,7 @@ public static class DivinityApp
 	public const string PATH_APP_FEATURES = "AppFeatures.json";
 	public const string PATH_DEFAULT_PATHWAYS = "DefaultPathways.json";
 	public const string PATH_IGNORED_MODS = "IgnoredMods.json";
+	public const string PATH_MERGE_RULES = "MergeRules.json";
 
 	public const string PATH_LAST_EXPORTED_NAME = "LastExported";
 

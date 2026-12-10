@@ -67,6 +67,7 @@ public class MergeRulesTests
 		Assert.Equal(new[] { "Level", "TableUUID" }, rules.GetKindRules(MergeRecordKind.Progression).IdentityFields);
 		Assert.Equal("CanMerge", rules.GetKindRules(MergeRecordKind.TreasureTable).AppendFlagField);
 		Assert.Equal("Compatibility Framework", Assert.Single(rules.CooperativeMods).Name);
+		Assert.True(rules.IsCooperativeMod("67fbbd53-7c7d-4cfa-9409-6d737b4d92a9"));
 		Assert.False(rules.IsCooperativeMod(""));
 	}
 
