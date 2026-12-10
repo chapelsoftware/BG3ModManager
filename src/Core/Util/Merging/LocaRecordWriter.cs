@@ -8,7 +8,7 @@ namespace DivinityModManager.Util.Merging;
 /// Writes LocaHandle records as loca XML, laid out like LSLib's: tab indents, one content element per handle.
 /// IMergePatchWriter converts the result to a binary .loca when the path ends in ".loca.xml".
 /// </summary>
-public static class LocaXmlWriter
+public static class LocaRecordWriter
 {
 	public const string NewLine = "\r\n";
 
@@ -22,14 +22,14 @@ public static class LocaXmlWriter
 		sb.Append("<contentList>").Append(NewLine);
 		foreach (var record in records)
 		{
-			var version = record.GetValue(LocaXmlReader.VersionField);
+			var version = record.GetValue(LocaRecordReader.VersionField);
 			if (String.IsNullOrEmpty(version))
 			{
 				version = "1";
 			}
 			sb.Append("\t<content contentuid=\"").Append(LsxRecordWriter.Escape(record.Key))
 				.Append("\" version=\"").Append(LsxRecordWriter.Escape(version)).Append("\">")
-				.Append(EscapeText(record.GetValue(LocaXmlReader.TextField)))
+				.Append(EscapeText(record.GetValue(LocaRecordReader.TextField)))
 				.Append("</content>").Append(NewLine);
 		}
 		sb.Append("</contentList>").Append(NewLine);

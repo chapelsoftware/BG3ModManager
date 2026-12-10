@@ -255,7 +255,7 @@ public class LayeredRecordStoreTests
 	public void BaseGameFilesOfUncontestedKindsAreNotRead()
 	{
 		var vanilla = Vanilla()
-			.Add("Localization/English/english.loca", LocaXmlTests.Loca)
+			.Add("Localization/English/english.loca", LocaRecordTests.Loca)
 			.Add("Public/Shared/Lists/SpellLists.lsx", SpellLists("11111111-0000-0000-0000-000000000001", "Base"));
 		var a = TestFileSource.Mod("A").Add(StatsPath("A"), Entry("Rage", "PassiveData", null, "Boosts", "B"))
 			.Add("Public/A/Lists/SpellLists.lsx", SpellLists("11111111-0000-0000-0000-000000000001", "Base;X"));

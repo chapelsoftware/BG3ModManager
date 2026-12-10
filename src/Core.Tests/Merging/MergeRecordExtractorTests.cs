@@ -56,7 +56,7 @@ public class MergeRecordExtractorTests
 			.Add("Public/A/Stats/Generated/Data/Passive.txt", "new entry \"P\"\ntype \"PassiveData\"\ndata \"Boosts\" \"X\"\n")
 			.Add("Public/A/Progressions/Progressions.lsx", LsxRecordTests.Progressions)
 			.Add("Public/A/Lists/SpellLists.lsx", SpellListsWithMergedInto)
-			.Add("Localization/English/a.loca", LocaXmlTests.Loca);
+			.Add("Localization/English/a.loca", LocaRecordTests.Loca);
 
 		var records = MergeRecordExtractor.Extract(source);
 		var all = MergeRecordExtractor.Extract(source, includeAdditive: true);

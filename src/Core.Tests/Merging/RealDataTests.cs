@@ -65,7 +65,7 @@ public class RealDataTests
 			}
 			else if (kind == MergeRecordKind.LocaHandle)
 			{
-				back = LocaXmlReader.Read(LocaXmlWriter.Write(records), path);
+				back = LocaRecordReader.Read(LocaRecordWriter.Write(records), path);
 			}
 			else if (kind == MergeRecordKind.TreasureTable || kind == MergeRecordKind.Equipment || kind == MergeRecordKind.ItemCombo)
 			{

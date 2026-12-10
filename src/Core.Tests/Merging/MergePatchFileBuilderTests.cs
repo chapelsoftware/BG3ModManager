@@ -62,7 +62,7 @@ public class MergePatchFileBuilderTests
 		records.AddRange(LsxRecordReader.Read(LsxRecordTests.Progressions, "Public/ModA/Progressions/Progressions.lsx"));
 		records.AddRange(LsxRecordReader.Read(MergeRecordExtractorTests.SpellListsWithMergedInto, "Public/ModA/Lists/SpellLists.lsx").Take(1));
 		records.AddRange(LsxRecordReader.Read(LsxRecordTests.ClassDescriptions, "Public/ModA/ClassDescriptions/ClassDescriptions.lsx"));
-		records.AddRange(LocaXmlReader.Read(LocaXmlTests.Loca, "Localization/English/a.loca"));
+		records.AddRange(LocaRecordReader.Read(LocaRecordTests.Loca, "Localization/English/a.loca"));
 		return records;
 	}
 
@@ -105,7 +105,7 @@ public class MergePatchFileBuilderTests
 		Assert.Equal(records.Where(x => x.Kind == MergeRecordKind.Progression).Select(x => x.Key).OrderBy(x => x, StringComparer.Ordinal), progressions.Select(x => x.Key));
 		Assert.True(LayeredRecordStore.AreEquivalent(records.First(x => x.Kind == MergeRecordKind.Progression), progressions[0]));
 
-		var loca = LocaXmlReader.Read(files[MergePatchFileBuilder.LocaPath], "x");
+		var loca = LocaRecordReader.Read(files[MergePatchFileBuilder.LocaPath], "x");
 		Assert.Equal(3, loca.Count);
 		Assert.Equal(records.First(x => x.Kind == MergeRecordKind.LocaHandle).GetValue("Text"), loca[0].GetValue("Text"));
 	}

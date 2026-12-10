@@ -5,7 +5,7 @@ using Xunit;
 
 namespace DivinityModManager.Tests.Merging;
 
-public class LocaXmlTests
+public class LocaRecordTests
 {
 	// Laid out like LSLib's loca XML.
 	public static readonly string Loca = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" +
@@ -18,7 +18,7 @@ public class LocaXmlTests
 	[Fact]
 	public void Read_ParsesHandles()
 	{
-		var records = LocaXmlReader.Read(Loca, "Localization/English/test.loca");
+		var records = LocaRecordReader.Read(Loca, "Localization/English/test.loca");
 
 		Assert.Equal(3, records.Count);
 		var record = records[1];
@@ -26,18 +26,18 @@ public class LocaXmlTests
 		Assert.Equal("h00000000g0000g0000g0000g000000000002", record.Key);
 		Assert.Equal("", record.Type);
 		Assert.Equal("Localization/English/test.loca", record.SourcePath);
-		Assert.Equal("<LSTag Type=\"Spell\" Tooltip=\"Fireball\">Fireball</LSTag> & more", record.GetValue(LocaXmlReader.TextField));
-		Assert.Equal("7", record.GetValue(LocaXmlReader.VersionField));
+		Assert.Equal("<LSTag Type=\"Spell\" Tooltip=\"Fireball\">Fireball</LSTag> & more", record.GetValue(LocaRecordReader.TextField));
+		Assert.Equal("7", record.GetValue(LocaRecordReader.VersionField));
 		Assert.Equal(new[] { "Text", "Version" }, record.Fields.Select(x => x.Name));
-		Assert.Equal("", records[2].GetValue(LocaXmlReader.TextField));
+		Assert.Equal("", records[2].GetValue(LocaRecordReader.TextField));
 	}
 
 	[Fact]
 	public void RoundTrip_IsUnchanged()
 	{
-		var records = LocaXmlReader.Read(Loca, "x.xml");
+		var records = LocaRecordReader.Read(Loca, "x.xml");
 
-		Assert.Equal(Loca, LocaXmlWriter.Write(records));
+		Assert.Equal(Loca, LocaRecordWriter.Write(records));
 	}
 
 	[Fact]
@@ -45,28 +45,28 @@ public class LocaXmlTests
 	{
 		var xml = "<contentList><content contentuid=\"h1\">  Two spaces\nand a line </content><content version=\"2\">no handle</content></contentList>";
 
-		var record = Assert.Single(LocaXmlReader.Read(xml, "x.xml"));
+		var record = Assert.Single(LocaRecordReader.Read(xml, "x.xml"));
 
-		Assert.Equal("1", record.GetValue(LocaXmlReader.VersionField));
-		Assert.Equal("  Two spaces\nand a line ", record.GetValue(LocaXmlReader.TextField));
+		Assert.Equal("1", record.GetValue(LocaRecordReader.VersionField));
+		Assert.Equal("  Two spaces\nand a line ", record.GetValue(LocaRecordReader.TextField));
 	}
 
 	[Fact]
 	public void Write_CarriageReturnSurvivesReadingBack()
 	{
 		var record = new MergeRecord { Kind = MergeRecordKind.LocaHandle, Key = "h1" };
-		record.Fields.Add(new MergeField { Name = LocaXmlReader.TextField, Value = "a\r\nb" });
+		record.Fields.Add(new MergeField { Name = LocaRecordReader.TextField, Value = "a\r\nb" });
 
-		var back = Assert.Single(LocaXmlReader.Read(LocaXmlWriter.Write(new[] { record }), "x.xml"));
+		var back = Assert.Single(LocaRecordReader.Read(LocaRecordWriter.Write(new[] { record }), "x.xml"));
 
-		Assert.Equal("a\r\nb", back.GetValue(LocaXmlReader.TextField));
-		Assert.Equal("1", back.GetValue(LocaXmlReader.VersionField));
+		Assert.Equal("a\r\nb", back.GetValue(LocaRecordReader.TextField));
+		Assert.Equal("1", back.GetValue(LocaRecordReader.VersionField));
 	}
 
 	[Fact]
 	public void Read_BadXmlGivesNoRecords()
 	{
-		Assert.Empty(LocaXmlReader.Read("<contentList><content", "x.xml"));
-		Assert.Empty(LocaXmlReader.Read(null, "x.xml"));
+		Assert.Empty(LocaRecordReader.Read("<contentList><content", "x.xml"));
+		Assert.Empty(LocaRecordReader.Read(null, "x.xml"));
 	}
 }

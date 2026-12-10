@@ -11,7 +11,7 @@ namespace DivinityModManager.Util.Merging;
 /// </code>
 /// Each content element becomes a LocaHandle record keyed by contentuid, with the fields Text and Version.
 /// </summary>
-public static class LocaXmlReader
+public static class LocaRecordReader
 {
 	public const string TextField = "Text";
 	public const string VersionField = "Version";

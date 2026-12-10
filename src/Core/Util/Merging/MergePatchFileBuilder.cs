@@ -103,7 +103,7 @@ public static class MergePatchFileBuilder
 		var loca = unique.Values.Where(x => x.Kind == MergeRecordKind.LocaHandle).OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
 		if (loca.Count > 0)
 		{
-			files[LocaPath] = LocaXmlWriter.Write(loca);
+			files[LocaPath] = LocaRecordWriter.Write(loca);
 		}
 
 		files[$"Mods/{folder}/meta.lsx"] = BuildMeta(identity);

@@ -133,7 +133,7 @@ public static class MergeRecordExtractor
 				records = ItemCombosTxtReader.Read(text, sourcePath);
 				break;
 			case MergeRecordKind.LocaHandle:
-				records = LocaXmlReader.Read(text, sourcePath);
+				records = LocaRecordReader.Read(text, sourcePath);
 				break;
 			default:
 				// The LSX reader filters while streaming, which matters for large RootTemplates files.
