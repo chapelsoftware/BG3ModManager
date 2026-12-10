@@ -222,6 +222,40 @@ public class LayeredRecordStoreTests
 	}
 
 	[Fact]
+	public void IdenticalOverrides_NoConflict()
+	{
+		var a = TestFileSource.Mod("A").Add(StatsPath("A"), Entry("Rage", "PassiveData", null, "DisplayName", "h1;1", "Boosts", "B", "Icon", "I"));
+		var b = TestFileSource.Mod("B").Add(StatsPath("B"), Entry("Rage", "PassiveData", "Rage", "Boosts", "B"));
+
+		Assert.Empty(new LayeredRecordStore(new[] { Vanilla() }, new[] { a, b }).FindConflicts());
+	}
+
+	[Fact]
+	public void IdenticalOverridesAndADifferentOne_Conflict()
+	{
+		var a = TestFileSource.Mod("A").Add(StatsPath("A"), Entry("Rage", "PassiveData", "Rage", "Boosts", "B"));
+		var b = TestFileSource.Mod("B").Add(StatsPath("B"), Entry("Rage", "PassiveData", "Rage", "Boosts", "B"));
+		var c = TestFileSource.Mod("C").Add(StatsPath("C"), Entry("Rage", "PassiveData", "Rage", "Icon", "J"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { Vanilla() }, new[] { a, b, c }).FindConflicts());
+
+		Assert.Equal(new[] { "A-uuid", "B-uuid", "C-uuid" }, conflict.Contenders.Select(x => x.ModUUID));
+	}
+
+	[Fact]
+	public void IdenticalOverridesThenAVanillaCopy_StillConflict()
+	{
+		// The vanilla copy loaded last would undo A's and B's change, so the set isn't all the same version.
+		var a = TestFileSource.Mod("A").Add(StatsPath("A"), Entry("Rage", "PassiveData", "Rage", "Boosts", "B"));
+		var b = TestFileSource.Mod("B").Add(StatsPath("B"), Entry("Rage", "PassiveData", "Rage", "Boosts", "B"));
+		var e = TestFileSource.Mod("E").Add(StatsPath("E"), Entry("Rage", "PassiveData", null, "DisplayName", "h1;1", "Boosts", "A", "Icon", "I"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { Vanilla() }, new[] { a, b, e }).FindConflicts());
+
+		Assert.Equal(new[] { "A-uuid", "B-uuid", "E-uuid" }, conflict.Contenders.Select(x => x.ModUUID));
+	}
+
+	[Fact]
 	public void MergedIntoRows_AreIgnored()
 	{
 		var vanilla = TestFileSource.BaseGame("Shared").Add("Public/Shared/Lists/SpellLists.lsx", SpellLists("11111111-0000-0000-0000-000000000001", "Base"));

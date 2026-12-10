@@ -211,7 +211,18 @@ public class LayeredRecordStore
 		{
 			conflict.Base = effective;
 		}
-		return conflict.Contenders.Count > 1 ? conflict : null;
+		if (conflict.Contenders.Count < 2)
+		{
+			return null;
+		}
+		// Every mod ships the same version (metadata aside), so the game gets it whatever the order. A later copy of the base
+		// version still competes, as it reverts the earlier mods' changes: the first contender always differs from the base.
+		var version = conflict.Contenders[0].Record;
+		if (conflict.Contenders.All(x => AreEquivalent(x.Record, version, metadataFields)))
+		{
+			return null;
+		}
+		return conflict;
 	}
 
 	/// <summary>

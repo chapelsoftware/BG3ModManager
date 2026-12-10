@@ -75,19 +75,38 @@ public class MergeRootTemplateTests
 	public void FileVersionSetByNoMod_KeepsTheBaseValue()
 	{
 		var baseRecord = Template(new[] { "Icon", "icon-base", FileVersion, "145100352641827016" });
-		var result = Merge(baseRecord, A(Template(new[] { "Icon", "icon-a" })), B(Template(new[] { "Icon", "icon-a" })));
+		var result = Merge(baseRecord, A(Template(new[] { "Icon", "icon-a" })), B(Template(new[] { "Icon", "icon-a", "Stats", "Guard_Stats" })));
 
 		Assert.EndsWith(" Combined automatically: Icon.", result.Explanation);
 		Assert.Equal("145100352641827016", result.Merged.GetValue(FileVersion));
 	}
 
 	[Fact]
-	public void IdenticalContenders_AreAutoMerged()
+	public void IdenticalContenders_AreNotAConflict()
+	{
+		var baseRecord = Template(new[] { "VisualTemplate", "visual-base", FileVersion, "145100352641827016" }, Inventory("i1"));
+		var a = Template(new[] { "VisualTemplate", "visual-new", FileVersion, "144115207403209034" }, Inventory("i1", "i2"));
+		var b = Template(new[] { "VisualTemplate", "visual-new", FileVersion, "144115207403209035" }, Inventory("i1", "i2"));
+
+		var result = Merge(baseRecord, A(a), B(b));
+
+		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Null(result.Merged);
+		Assert.Equal("Mod A and Mod B both use the same version of the character template \"Guard\", so the game gets it whatever the load order and there is nothing to merge.", result.Explanation);
+
+		var conflict = new MergeConflictSet { Kind = MergeRecordKind.RootTemplate, Key = MapKey, Base = baseRecord };
+		conflict.Contenders.AddRange(new[] { A(a), B(b) });
+		Assert.Empty(new MergeEngine().Merge(new[] { conflict }));
+	}
+
+	[Fact]
+	public void SameChangeToSharedFields_AreAutoMerged()
 	{
 		var baseRecord = Template(new[] { "VisualTemplate", "visual-base" }, Inventory("i1"));
 		var changed = Template(new[] { "VisualTemplate", "visual-new" }, Inventory("i1", "i2"));
+		var other = Template(new[] { "VisualTemplate", "visual-new", "Icon", "icon-b" }, Inventory("i1", "i2"));
 
-		var result = Merge(baseRecord, A(changed), B(changed.Clone()));
+		var result = Merge(baseRecord, A(changed), B(other));
 
 		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 		Assert.Equal("visual-new", result.Merged.GetValue("VisualTemplate"));

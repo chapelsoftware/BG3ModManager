@@ -35,9 +35,9 @@ public class MergeLocaTests
 	[Fact]
 	public void MissingVersions_StartAtOne()
 	{
-		var result = Merge(null, A(Loca(Handle, "One", null)), B(Loca(Handle, "One", null)));
+		var result = Merge(null, A(Loca(Handle, "One", null)), B(Loca(Handle, "Two", null)));
 		Assert.Equal("1", result.Merged.GetValue("Version"));
-		Assert.Equal(MergeStatus.AutoMerged, result.GetField("Text").Status);
+		Assert.Equal(MergeStatus.NeedsDecision, result.GetField("Text").Status);
 	}
 
 	[Fact]

@@ -46,6 +46,20 @@ internal abstract class MergeRecordMerger
 			return result;
 		}
 
+		if (layers.Count > 1 && VersionsAgree(layers.Select(x => x.Record), KindRules))
+		{
+			// Every mod ships the same version, which the game gets whatever the order, so nothing is written.
+			foreach (var merge in merges)
+			{
+				merge.Result.Status = MergeStatus.Unchanged;
+			}
+			result.Fields = GetFieldResults(merges);
+			var quantifier = layers.Count == 2 ? "both" : "all";
+			result.Explanation = $"{MergeExplanations.JoinNames(layers.Select(MergeExplanations.GetModName))} {quantifier} use the same version of {GetRecordLabel(layers[layers.Count - 1].Record)}, "
+				+ "so the game gets it whatever the load order and there is nothing to merge.";
+			return result;
+		}
+
 		var cooperative = FindCooperativeReason(baseRecord, layers);
 		if (cooperative != null)
 		{
@@ -107,6 +121,15 @@ internal abstract class MergeRecordMerger
 		return records.Count > 0
 			&& records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord, kindRules.MetadataFields))
 			&& !records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord));
+	}
+
+	/// <summary>
+	/// True if there are two or more versions and they are all the same, metadata fields (MergeKindRules.MetadataFields) aside.
+	/// </summary>
+	public static bool VersionsAgree(IEnumerable<MergeRecord> versions, MergeKindRules kindRules)
+	{
+		var records = versions.Where(x => x != null).ToList();
+		return records.Count > 1 && records.All(x => LayeredRecordStore.AreEquivalent(x, records[0], kindRules?.MetadataFields));
 	}
 
 	/// <summary>

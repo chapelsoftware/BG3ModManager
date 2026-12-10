@@ -45,7 +45,7 @@ public class MergeStatsEntryTests
 	[Fact]
 	public void SameChangeByBoth_AutoMerged()
 	{
-		var result = Merge(Sword("Damage", "1d6"), A(Sword("Damage", "2d6")), B(Sword("Damage", "2d6")));
+		var result = Merge(Sword("Damage", "1d6"), A(Sword("Damage", "2d6")), B(Sword("Damage", "2d6", "Weight", "2")));
 		var damage = result.GetField("Damage");
 		Assert.Equal(MergeStatus.AutoMerged, damage.Status);
 		Assert.Equal("Mod A and Mod B both set Damage to 2d6.", damage.Explanation);
@@ -209,7 +209,9 @@ public class MergeStatsEntryTests
 		var names = Enumerable.Range(1, 6).Select(x => $"Field{x}").ToList();
 		var baseRecord = Sword(names.SelectMany(x => new[] { x, "0" }).ToArray());
 		var changed = Sword(names.SelectMany(x => new[] { x, "1" }).ToArray());
-		var result = Merge(baseRecord, A(changed), B(changed.Clone()));
+		var other = changed.Clone();
+		other.Fields.Add(new MergeField { Name = "Weight", Value = "2" });
+		var result = Merge(baseRecord, A(changed), B(other));
 		Assert.EndsWith("Combined automatically: Field1, Field2, Field3 and 3 more.", result.Explanation);
 	}
 }
