@@ -399,6 +399,73 @@ public class LayeredRecordStoreTests
 		Assert.Equal(new[] { "A", "B" }, conflict.Contenders.Select(x => x.Record.GetValue("Name")));
 	}
 
+	private const string BaseFileVersion = "145100352641827016";
+	private const string NewerFileVersion = "144115207403209034";
+
+	private static string SavedTemplate(string fileVersion, string visual = "visual-base", string icon = "icon-base")
+	{
+		return "<save><region id=\"Templates\"><node id=\"Templates\"><children><node id=\"GameObjects\">" +
+			"<attribute id=\"MapKey\" type=\"FixedString\" value=\"c56bbf29-0000-0000-0000-000000000001\"/><attribute id=\"Name\" type=\"LSString\" value=\"Githyanki_Female_Player\"/>" +
+			$"<attribute id=\"VisualTemplate\" type=\"FixedString\" value=\"{visual}\"/><attribute id=\"Icon\" type=\"FixedString\" value=\"{icon}\"/>" +
+			$"<attribute id=\"_OriginalFileVersion_\" type=\"int64\" value=\"{fileVersion}\"/>" +
+			"</node></children></node></region></save>";
+	}
+
+	private static TestFileSource TemplateMod(string name, string text) => TestFileSource.Mod(name).Add($"Public/{name}/RootTemplates/_merged.lsf", text);
+
+	private static TestFileSource VanillaTemplate() => TestFileSource.BaseGame("Shared").Add("Public/Shared/RootTemplates/_merged.lsf", SavedTemplate(BaseFileVersion));
+
+	[Fact]
+	public void AreEquivalent_IgnoredFields_AreLeftOut()
+	{
+		var a = MergeTestRecords.Node(MergeRecordKind.RootTemplate, "t", "GameObjects", new[] { "Name", "X", "_OriginalFileVersion_", BaseFileVersion });
+		var b = MergeTestRecords.Node(MergeRecordKind.RootTemplate, "t", "GameObjects", new[] { "_OriginalFileVersion_", NewerFileVersion, "Name", "X" });
+		var noVersion = MergeTestRecords.Node(MergeRecordKind.RootTemplate, "t", "GameObjects", new[] { "Name", "X" });
+		var renamed = MergeTestRecords.Node(MergeRecordKind.RootTemplate, "t", "GameObjects", new[] { "Name", "Y", "_OriginalFileVersion_", BaseFileVersion });
+		var ignored = new[] { "_OriginalFileVersion_" };
+
+		Assert.False(LayeredRecordStore.AreEquivalent(a, b));
+		Assert.True(LayeredRecordStore.AreEquivalent(a, b, ignored));
+		Assert.True(LayeredRecordStore.AreEquivalent(a, noVersion, ignored));
+		Assert.False(LayeredRecordStore.AreEquivalent(a, renamed, ignored));
+	}
+
+	[Fact]
+	public void RootTemplate_ModsOnlyResavingBaseTemplate_DontConflict()
+	{
+		var a = TemplateMod("A", SavedTemplate(NewerFileVersion));
+		var b = TemplateMod("B", SavedTemplate("144115207403209035"));
+		var c = TemplateMod("C", SavedTemplate(NewerFileVersion));
+
+		Assert.Empty(new LayeredRecordStore(new[] { VanillaTemplate() }, new[] { a, b, c }).FindConflicts());
+	}
+
+	[Fact]
+	public void RootTemplate_ResavingModFoldsIntoBase_RealChangesConflict()
+	{
+		var a = TemplateMod("A", SavedTemplate(NewerFileVersion));
+		var b = TemplateMod("B", SavedTemplate(NewerFileVersion, "visual-b"));
+		var c = TemplateMod("C", SavedTemplate(BaseFileVersion, "visual-c", "icon-c"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { VanillaTemplate() }, new[] { a, b, c }).FindConflicts());
+
+		Assert.Equal(new[] { "A-uuid" }, conflict.BaseModUUIDs);
+		Assert.Equal(new[] { "B", "C" }, conflict.Contenders.Select(x => x.ModName));
+	}
+
+	[Fact]
+	public void RootTemplate_RulesWithoutMetadataFields_CompareEveryField()
+	{
+		var rules = MergeRulesLoader.CreateDefault();
+		rules.GetKindRules(MergeRecordKind.RootTemplate).MetadataFields.Clear();
+		var a = TemplateMod("A", SavedTemplate(NewerFileVersion));
+		var b = TemplateMod("B", SavedTemplate("144115207403209035"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { VanillaTemplate() }, new[] { a, b }, rules).FindConflicts());
+
+		Assert.Equal(2, conflict.Contenders.Count);
+	}
+
 	[Fact]
 	public void Race_MergedIntoRowsIgnored_ReplacementsConflict()
 	{

@@ -19,6 +19,11 @@ internal abstract class MergeFieldMerge
 	public abstract bool AllowsCustomValue { get; }
 
 	/// <summary>
+	/// True for a metadata field (MergeKindRules.MetadataFields), which is written but never compared, explained or listed.
+	/// </summary>
+	public virtual bool IsMetadata => false;
+
+	/// <summary>
 	/// The position of the last mod that changes the field, or -1.
 	/// </summary>
 	public abstract int LatestChange { get; }

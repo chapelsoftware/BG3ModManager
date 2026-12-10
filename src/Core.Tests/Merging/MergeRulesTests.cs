@@ -52,6 +52,7 @@ public class MergeRulesTests
 		Assert.Equal(2, rules.Version);
 		Assert.NotNull(rules.GetListField(MergeRecordKind.List, "Spells").ClashKeyArgs);
 		Assert.Empty(rules.GetKindRules(MergeRecordKind.List).ChildKeys);
+		Assert.Empty(rules.GetKindRules(MergeRecordKind.List).MetadataFields);
 	}
 
 	[Fact]
@@ -66,6 +67,9 @@ public class MergeRulesTests
 		Assert.Equal("Object", rules.GetKindRules(MergeRecordKind.Progression).GetChildKey("SubClass").KeyAttribute);
 		Assert.Equal(new[] { "Level", "TableUUID" }, rules.GetKindRules(MergeRecordKind.Progression).IdentityFields);
 		Assert.Equal("CanMerge", rules.GetKindRules(MergeRecordKind.TreasureTable).AppendFlagField);
+		Assert.Equal(new[] { "_OriginalFileVersion_" }, rules.GetKindRules(MergeRecordKind.RootTemplate).MetadataFields);
+		Assert.True(rules.GetKindRules(MergeRecordKind.Progression).IsMetadataField("_OriginalFileVersion_"));
+		Assert.Empty(rules.GetKindRules(MergeRecordKind.StatsEntry).MetadataFields);
 		Assert.Equal("Compatibility Framework", Assert.Single(rules.CooperativeMods).Name);
 		Assert.True(rules.IsCooperativeMod("67fbbd53-7c7d-4cfa-9409-6d737b4d92a9"));
 		Assert.False(rules.IsCooperativeMod(""));

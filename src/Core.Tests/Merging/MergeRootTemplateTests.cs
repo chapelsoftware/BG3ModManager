@@ -1,4 +1,5 @@
 ﻿using DivinityModManager.Models.Merging;
+using DivinityModManager.Util.Merging;
 
 using Xunit;
 
@@ -24,6 +25,61 @@ public class MergeRootTemplateTests
 
 	private static MergeChildNode Tags(params string[] tags) =>
 		Child("Tags", Array.Empty<string>(), tags.Select(x => Child("Tag", new[] { "Object", x })).ToArray());
+
+	private const string FileVersion = "_OriginalFileVersion_";
+
+	[Fact]
+	public void OnlyFileVersionDiffers_IsNotAConflict()
+	{
+		var baseRecord = Template(new[] { "VisualTemplate", "visual-base", FileVersion, "145100352641827016" }, Tags("t1"));
+		var a = Template(new[] { "VisualTemplate", "visual-base", FileVersion, "144115207403209034" }, Tags("t1"));
+		var b = Template(new[] { "VisualTemplate", "visual-base", FileVersion, "144115207403209035" }, Tags("t1"));
+		var c = Template(new[] { "VisualTemplate", "visual-base" }, Tags("t1"));
+
+		var result = Merge(baseRecord, A(a), B(b), C(c));
+
+		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Null(result.Merged);
+		Assert.DoesNotContain(result.Fields, x => x.Name == FileVersion);
+		Assert.DoesNotContain(FileVersion, result.Explanation);
+		Assert.Equal("Mod A, Mod B and Mod C only re-save the character template \"Guard\" without changing what it does, so there is nothing to merge.", result.Explanation);
+
+		var conflict = new MergeConflictSet { Kind = MergeRecordKind.RootTemplate, Key = MapKey, Base = baseRecord };
+		conflict.Contenders.AddRange(new[] { A(a), B(b), C(c) });
+		Assert.Empty(new MergeEngine().Merge(new[] { conflict }));
+	}
+
+	[Fact]
+	public void FileVersionChangedAlongsideRealField_OnlyTheRealFieldIsReported()
+	{
+		var baseRecord = Template(new[] { "VisualTemplate", "visual-base", "Icon", "icon-base", FileVersion, "145100352641827016" });
+		var a = Template(new[] { "VisualTemplate", "visual-new", "Icon", "icon-base", FileVersion, "144115207403209034" });
+		var b = Template(new[] { "VisualTemplate", "visual-new", "Icon", "icon-b", FileVersion, "144115207403209035" });
+		var c = Template(new[] { "VisualTemplate", "visual-base", "Icon", "icon-c" });
+		b.GetField(FileVersion).ValueType = "int64";
+
+		var result = Merge(baseRecord, A(a), B(b), C(c));
+
+		Assert.Equal(MergeStatus.NeedsDecision, result.Status);
+		Assert.Equal(new[] { "MapKey", "Name", "Type", "VisualTemplate", "Icon" }, result.Fields.Select(x => x.Name));
+		Assert.Equal(MergeStatus.AutoMerged, result.GetField("VisualTemplate").Status);
+		Assert.Equal(MergeStatus.NeedsDecision, result.GetField("Icon").Status);
+		Assert.DoesNotContain(FileVersion, result.Explanation);
+		Assert.Contains("Combined automatically: VisualTemplate.", result.Explanation);
+		// The last mod that sets the stamp: C has none, so B's.
+		Assert.Equal("144115207403209035", result.Merged.GetValue(FileVersion));
+		Assert.Equal("int64", result.Merged.GetField(FileVersion).ValueType);
+	}
+
+	[Fact]
+	public void FileVersionSetByNoMod_KeepsTheBaseValue()
+	{
+		var baseRecord = Template(new[] { "Icon", "icon-base", FileVersion, "145100352641827016" });
+		var result = Merge(baseRecord, A(Template(new[] { "Icon", "icon-a" })), B(Template(new[] { "Icon", "icon-a" })));
+
+		Assert.EndsWith(" Combined automatically: Icon.", result.Explanation);
+		Assert.Equal("145100352641827016", result.Merged.GetValue(FileVersion));
+	}
 
 	[Fact]
 	public void IdenticalContenders_AreAutoMerged()
