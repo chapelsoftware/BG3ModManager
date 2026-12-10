@@ -9,6 +9,9 @@ namespace DivinityModManager.Util.Merging;
 /// entry that inherits from itself (using "SameName"), whose fields apply on top of the previous definition.
 /// </para>
 /// <para>
+/// Patch 8 MergedInto rows are left out, and so are treasure tables every mod only appends to (CanMerge 1).
+/// </para>
+/// <para>
 /// To keep memory low, the first pass only indexes which mods define which keys. Full records are read in a second
 /// pass, for contested keys only, and base game files are only parsed for the record kinds that are contested.
 /// </para>
@@ -113,9 +116,9 @@ public class LayeredRecordStore
 					continue;
 				}
 				token.ThrowIfCancellationRequested();
-				foreach (var record in MergeRecordExtractor.ReadFile(path, source.ReadText(path)))
+				foreach (var record in MergeRecordExtractor.ReadFile(path, source.ReadText(path), contested.Contains))
 				{
-					if (contested.Contains(record.Id) && !MergeRecordExtractor.IsAdditive(record))
+					if (!MergeRecordExtractor.IsAdditive(record))
 					{
 						AddDefinition(-1, record);
 					}
@@ -133,9 +136,9 @@ public class LayeredRecordStore
 					continue;
 				}
 				token.ThrowIfCancellationRequested();
-				foreach (var record in MergeRecordExtractor.ReadFile(file.Path, source.ReadText(file.Path)))
+				foreach (var record in MergeRecordExtractor.ReadFile(file.Path, source.ReadText(file.Path), contested.Contains))
 				{
-					if (contested.Contains(record.Id) && !MergeRecordExtractor.IsAdditive(record))
+					if (!MergeRecordExtractor.IsAdditive(record))
 					{
 						AddDefinition(i, record);
 					}
@@ -157,6 +160,12 @@ public class LayeredRecordStore
 
 	private MergeConflictSet CreateConflict(List<Definition> definitions)
 	{
+		// Treasure tables that only append (CanMerge 1) cooperate whatever the order.
+		if (definitions.Where(x => x.ModIndex >= 0).All(x => TreasureTableReader.IsCanMerge(x.Record)))
+		{
+			return null;
+		}
+
 		var first = definitions[0].Record;
 		var conflict = new MergeConflictSet
 		{
@@ -218,10 +227,19 @@ public class LayeredRecordStore
 	/// <summary>
 	/// The record after one more definition is loaded on top of previous (which may be null).
 	/// A stats entry with using "itself" applies its fields on top of previous and keeps previous's type (unless it
-	/// sets one) and using. Any other definition replaces the record whole. Returns a new record.
+	/// sets one) and using. A treasure table with CanMerge 1 appends its subtables to previous (merge-plan §1.3).
+	/// Any other definition replaces the record whole. Returns a new record.
 	/// </summary>
 	public static MergeRecord Apply(MergeRecord previous, MergeRecord definition)
 	{
+		if (previous != null && TreasureTableReader.IsCanMerge(definition))
+		{
+			var merged = previous.Clone();
+			merged.SourcePath = definition.SourcePath;
+			merged.Children.AddRange(definition.Children.Select(x => x.Clone()));
+			return merged;
+		}
+
 		if (!IsSelfUsing(definition))
 		{
 			return definition.Clone();

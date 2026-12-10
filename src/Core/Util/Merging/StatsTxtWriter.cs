@@ -27,6 +27,24 @@ public static class StatsTxtWriter
 		return sb.ToString();
 	}
 
+	/// <summary>
+	/// Writes blocks whose Type is the block keyword, e.g. new ItemCombination "Name" followed by data lines.
+	/// </summary>
+	public static string WriteBlocks(IEnumerable<MergeRecord> records)
+	{
+		var sb = new StringBuilder();
+		foreach (var record in records)
+		{
+			sb.Append("new ").Append(record.Type).Append(" \"").Append(record.Key).Append('"').Append(NewLine);
+			foreach (var field in record.Fields)
+			{
+				WriteField(sb, field);
+			}
+			sb.Append(NewLine);
+		}
+		return sb.ToString();
+	}
+
 	public static void WriteEntry(StringBuilder sb, MergeRecord record)
 	{
 		sb.Append("new entry \"").Append(record.Key).Append('"').Append(NewLine);

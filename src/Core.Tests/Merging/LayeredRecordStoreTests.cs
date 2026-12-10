@@ -335,4 +335,103 @@ public class LayeredRecordStoreTests
 		Assert.True(LayeredRecordStore.IsSelfUsing(delta));
 		Assert.False(LayeredRecordStore.IsSelfUsing(previous));
 	}
+
+	private const string TreasurePath = "Public/{0}/Stats/Generated/TreasureTable.txt";
+
+	private static string Table(string name, bool canMerge, params string[] items)
+	{
+		var text = $"new treasuretable \"{name}\"\r\n";
+		if (canMerge)
+		{
+			text += "CanMerge 1\r\n";
+		}
+		text += "new subtable \"1,1\"\r\n";
+		foreach (var item in items)
+		{
+			text += $"object category \"{item}\",1,0,0,0,0,0,0,0\r\n";
+		}
+		return text;
+	}
+
+	private static TestFileSource TreasureMod(string name, string text) => TestFileSource.Mod(name).Add(String.Format(TreasurePath, name), text);
+
+	[Fact]
+	public void TreasureTable_OnlyCanMergeMods_NoConflict()
+	{
+		var vanilla = TestFileSource.BaseGame("Shared").Add(String.Format(TreasurePath, "Shared"), Table("TT_Trader", false, "Base"));
+		var a = TreasureMod("A", Table("TT_Trader", true, "X"));
+		var b = TreasureMod("B", Table("TT_Trader", true, "Y"));
+
+		Assert.Empty(new LayeredRecordStore(new[] { vanilla }, new[] { a, b }).FindConflicts());
+	}
+
+	[Fact]
+	public void TreasureTable_ReplacerAndAppender_ConflictWithAppendMaterialised()
+	{
+		var vanilla = TestFileSource.BaseGame("Shared").Add(String.Format(TreasurePath, "Shared"), Table("TT_Trader", false, "Base"));
+		var a = TreasureMod("A", Table("TT_Trader", false, "Replaced"));
+		var b = TreasureMod("B", Table("TT_Trader", true, "Added"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { vanilla }, new[] { a, b }).FindConflicts());
+
+		Assert.Equal(MergeRecordKind.TreasureTable, conflict.Kind);
+		Assert.Equal(new[] { "Base" }, conflict.Base.Children.SelectMany(x => x.Children).Select(x => x.Key));
+		Assert.Equal(new[] { "Replaced" }, conflict.Contenders[0].Record.Children.SelectMany(x => x.Children).Select(x => x.Key));
+		// B appends to the base table: its version is the base table plus its subtable.
+		Assert.Equal(new[] { "Base", "Added" }, conflict.Contenders[1].Record.Children.SelectMany(x => x.Children).Select(x => x.Key));
+		Assert.Null(conflict.Contenders[1].Record.GetValue("CanMerge"));
+	}
+
+	[Fact]
+	public void RootTemplate_TwoModsOverridingBaseTemplate_Conflict()
+	{
+		string Template(string name) => "<save><region id=\"Templates\"><node id=\"Templates\"><children><node id=\"GameObjects\">" +
+			$"<attribute id=\"MapKey\" type=\"FixedString\" value=\"c56bbf29-0000-0000-0000-000000000001\"/><attribute id=\"Name\" type=\"LSString\" value=\"{name}\"/>" +
+			"</node></children></node></region></save>";
+		var vanilla = TestFileSource.BaseGame("Shared").Add("Public/Shared/RootTemplates/_merged.lsf", Template("Base"));
+		var a = TestFileSource.Mod("A").Add("Public/A/RootTemplates/_merged.lsf", Template("A"));
+		var b = TestFileSource.Mod("B").Add("Public/B/RootTemplates/c56bbf29.lsf", Template("B"));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { vanilla }, new[] { a, b }).FindConflicts());
+
+		Assert.Equal("RootTemplate:c56bbf29-0000-0000-0000-000000000001", conflict.RecordId);
+		Assert.Equal("Base", conflict.Base.GetValue("Name"));
+		Assert.Equal(new[] { "A", "B" }, conflict.Contenders.Select(x => x.Record.GetValue("Name")));
+	}
+
+	[Fact]
+	public void Race_MergedIntoRowsIgnored_ReplacementsConflict()
+	{
+		string Races(string uuid, string extra) => "<save><region id=\"Races\"><node id=\"root\"><children><node id=\"Race\">" +
+			$"<attribute id=\"Name\" type=\"FixedString\" value=\"Elf\"/><attribute id=\"UUID\" type=\"guid\" value=\"{uuid}\"/>{extra}" +
+			"</node></children></node></region></save>";
+		string Color(string guid) => $"<children><node id=\"EyeColors\"><attribute id=\"Object\" type=\"guid\" value=\"{guid}\"/></node></children>";
+		var vanilla = TestFileSource.BaseGame("Shared").Add("Public/Shared/Races/Races.lsx", Races("r1", Color("c0")));
+		var a = TestFileSource.Mod("A").Add("Public/A/Races/Races.lsx", Races("r1", Color("c1")));
+		var b = TestFileSource.Mod("B").Add("Public/B/Races/Races.lsx", Races("r1", Color("c2")));
+		var additive = "<attribute id=\"MergedInto\" type=\"guid\" value=\"r1\"/>";
+		var c = TestFileSource.Mod("C").Add("Public/C/Races/Races.lsx", Races("r9", additive));
+		var d = TestFileSource.Mod("D").Add("Public/D/Races/Races.lsx", Races("r9", additive));
+
+		var conflict = Assert.Single(new LayeredRecordStore(new[] { vanilla }, new[] { a, c, b, d }).FindConflicts());
+
+		Assert.Equal("Race:r1", conflict.RecordId);
+		Assert.Equal("c0", conflict.Base.Children.Single().Key);
+		Assert.Equal(new[] { "c1", "c2" }, conflict.Contenders.Select(x => x.Record.Children.Single().Key));
+	}
+
+	[Fact]
+	public void EquipmentAndItemCombos_Conflict()
+	{
+		var a = TestFileSource.Mod("A")
+			.Add("Public/A/Stats/Generated/Equipment.txt", "new equipment \"EQP_X\"\r\nadd equipmentgroup\r\nadd equipment entry \"A\"\r\n\r\n")
+			.Add("Public/A/Stats/Generated/ItemCombos.txt", "new ItemCombination \"Combo\"\r\ndata \"Object 1\" \"A\"\r\n\r\n");
+		var b = TestFileSource.Mod("B")
+			.Add("Public/B/Stats/Generated/Equipment.txt", "new equipment \"EQP_X\"\r\nadd equipmentgroup\r\nadd equipment entry \"B\"\r\n\r\n")
+			.Add("Public/B/Stats/Generated/ItemCombos.txt", "new ItemCombination \"Combo\"\r\ndata \"Object 1\" \"B\"\r\n\r\n");
+
+		var conflicts = new LayeredRecordStore(null, new[] { a, b }).FindConflicts();
+
+		Assert.Equal(new[] { "Equipment:EQP_X", "ItemCombo:Combo" }, conflicts.Select(x => x.RecordId));
+	}
 }

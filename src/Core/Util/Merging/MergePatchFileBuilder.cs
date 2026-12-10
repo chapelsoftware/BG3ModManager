@@ -13,7 +13,9 @@ namespace DivinityModManager.Util.Merging;
 /// <item>Mods/&lt;Folder&gt;/meta.lsx</item>
 /// <item>Mods/&lt;Folder&gt;/BG3MM_MergePatch.json (the manifest)</item>
 /// <item>Public/&lt;Folder&gt;/Stats/Generated/Data/&lt;file name of the record's SourcePath&gt;.txt</item>
-/// <item>Public/&lt;Folder&gt;/&lt;Table folder&gt;/&lt;Table&gt;.lsx, e.g. Lists/SpellLists.lsx</item>
+/// <item>Public/&lt;Folder&gt;/Stats/Generated/TreasureTable.txt, Equipment.txt and ItemCombos.txt</item>
+/// <item>Public/&lt;Folder&gt;/&lt;Table folder&gt;/&lt;Table&gt;.lsx, e.g. Lists/SpellLists.lsx and Races/Races.lsx</item>
+/// <item>Public/&lt;Folder&gt;/RootTemplates/_merged.lsf.lsx, which IMergePatchWriter stores as binary _merged.lsf</item>
 /// <item>Localization/English/zzzz_BG3MM_MergedPatch.loca.xml</item>
 /// </list>
 /// The same input always gives the same output, byte for byte: records are sorted by key and files by path.
@@ -69,7 +71,25 @@ public static class MergePatchFileBuilder
 			files[$"Public/{folder}/Stats/Generated/Data/{fileName}"] = StatsTxtWriter.Write(OrderStats(group));
 		}
 
-		var lsxRecords = unique.Values.Where(x => x.Kind != MergeRecordKind.StatsEntry && x.Kind != MergeRecordKind.LocaHandle);
+		var treasureTables = SortByKey(unique.Values.Where(x => x.Kind == MergeRecordKind.TreasureTable)).Select(WithoutCanMerge).ToList();
+		if (treasureTables.Count > 0)
+		{
+			files[$"Public/{folder}/Stats/Generated/TreasureTable.txt"] = TreasureTableWriter.Write(treasureTables);
+		}
+
+		var equipment = SortByKey(unique.Values.Where(x => x.Kind == MergeRecordKind.Equipment));
+		if (equipment.Count > 0)
+		{
+			files[$"Public/{folder}/Stats/Generated/Equipment.txt"] = EquipmentTxtWriter.Write(equipment);
+		}
+
+		var itemCombos = SortByKey(unique.Values.Where(x => x.Kind == MergeRecordKind.ItemCombo));
+		if (itemCombos.Count > 0)
+		{
+			files[$"Public/{folder}/Stats/Generated/ItemCombos.txt"] = ItemCombosTxtWriter.Write(itemCombos);
+		}
+
+		var lsxRecords = unique.Values.Where(x => LsxTableRules.IsLsxKind(x.Kind));
 		foreach (var group in lsxRecords.GroupBy(x => LsxTableRules.GetTable(x)))
 		{
 			var table = group.Key;
@@ -77,8 +97,7 @@ public static class MergePatchFileBuilder
 			{
 				throw new ArgumentException($"Records of an unsupported LSX table: {String.Join(", ", group.Select(x => x.Id))}");
 			}
-			var sorted = group.OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
-			files[$"Public/{folder}/{table.Folder}/{table.FileName}"] = LsxRecordWriter.Write(table.Region, sorted);
+			files[$"Public/{folder}/{table.Folder}/{table.FileName}"] = LsxRecordWriter.Write(table, SortByKey(group));
 		}
 
 		var loca = unique.Values.Where(x => x.Kind == MergeRecordKind.LocaHandle).OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
@@ -104,6 +123,22 @@ public static class MergePatchFileBuilder
 			result.Add(kvp.Key, kvp.Value);
 		}
 		return result;
+	}
+
+	private static List<MergeRecord> SortByKey(IEnumerable<MergeRecord> records) => records.OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
+
+	/// <summary>
+	/// The patch's treasure tables are full, merged tables, so they must replace the table rather than append to it.
+	/// </summary>
+	private static MergeRecord WithoutCanMerge(MergeRecord record)
+	{
+		if (record.GetField(TreasureTableReader.CanMergeField) == null)
+		{
+			return record;
+		}
+		var copy = record.Clone();
+		copy.Fields.RemoveAll(x => x.Name == TreasureTableReader.CanMergeField);
+		return copy;
 	}
 
 	private static void Validate(MergePatchIdentity identity)

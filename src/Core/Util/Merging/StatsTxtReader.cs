@@ -15,7 +15,19 @@ namespace DivinityModManager.Util.Merging;
 /// </summary>
 public static class StatsTxtReader
 {
+	private static readonly string[] EntryBlocks = new string[] { "entry" };
+
 	public static List<MergeRecord> Read(string text, string sourcePath)
+	{
+		return ReadBlocks(text, sourcePath, MergeRecordKind.StatsEntry, EntryBlocks);
+	}
+
+	/// <summary>
+	/// Reads blocks of the form new &lt;blockType&gt; "Name" followed by type/using/data lines.
+	/// For "entry" blocks, Type comes from the type line; for other block types (e.g. ItemCombination), Type is the block type.
+	/// Blocks of types not listed are skipped.
+	/// </summary>
+	public static List<MergeRecord> ReadBlocks(string text, string sourcePath, MergeRecordKind kind, ICollection<string> blockTypes)
 	{
 		var records = new List<MergeRecord>();
 		if (String.IsNullOrEmpty(text))
@@ -39,16 +51,18 @@ public static class StatsTxtReader
 			{
 				current = null;
 				var rest = line.Substring(3).TrimStart();
-				// Only "new entry" starts a stats entry. Other blocks (new treasuretable, new itemcolor...) are skipped.
-				if (GetKeyword(rest) == "entry")
+				// Only the listed block types start a record. Other blocks (new treasuretable, new itemcolor...) are skipped.
+				var blockType = GetKeyword(rest);
+				if (blockTypes.Contains(blockType))
 				{
-					var values = ReadQuotedValues(rest.Substring(5));
+					var values = ReadQuotedValues(rest.Substring(blockType.Length));
 					if (values.Count > 0 && !String.IsNullOrEmpty(values[0]))
 					{
 						current = new MergeRecord
 						{
-							Kind = MergeRecordKind.StatsEntry,
+							Kind = kind,
 							Key = values[0],
+							Type = blockType == "entry" ? "" : blockType,
 							SourcePath = sourcePath ?? ""
 						};
 						records.Add(current);

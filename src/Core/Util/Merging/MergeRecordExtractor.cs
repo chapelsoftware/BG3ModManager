@@ -9,8 +9,9 @@ namespace DivinityModManager.Util.Merging;
 /// </summary>
 public static class MergeRecordExtractor
 {
+	private static readonly Regex StatsBlockFilePattern = new Regex(@"^Public/[^/]+/Stats/Generated/(Data/)?(?<file>TreasureTable|Equipment|ItemCombos)\.txt$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 	private static readonly Regex StatsPattern = new Regex(@"^Public/[^/]+/Stats/Generated/Data/[^/]+\.txt$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-	private static readonly Regex LsxPattern = new Regex(@"^Public/[^/]+/(?<table>Progressions|Lists|ClassDescriptions|Feats|ActionResourceDefinitions)/.+\.(lsx|lsf)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+	private static readonly Regex LsxPattern = new Regex(@"^Public/[^/]+/(?<table>Progressions|Lists|ClassDescriptions|Feats|ActionResourceDefinitions|Races|RootTemplates)/.+\.(lsx|lsf)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 	private static readonly Regex LocaPattern = new Regex(@"^Localization/English/.+\.(loca|xml)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 	/// <summary>
@@ -44,10 +45,24 @@ public static class MergeRecordExtractor
 	/// The kind of record a file holds, or null if the merge patch doesn't read it.
 	/// Lists, Progressions and the other table folders also hold files of other tables (e.g. GameColors.lsx,
 	/// ProgressionDescriptions.lsx); those match here but produce no records.
+	/// TreasureTable.txt, Equipment.txt and ItemCombos.txt are routed by file name, never read as ordinary stats.
 	/// </summary>
 	public static MergeRecordKind? GetKind(string path)
 	{
 		path = NormalizePath(path);
+		var blockFile = StatsBlockFilePattern.Match(path);
+		if (blockFile.Success)
+		{
+			switch (blockFile.Groups["file"].Value.ToLowerInvariant())
+			{
+				case "treasuretable":
+					return MergeRecordKind.TreasureTable;
+				case "equipment":
+					return MergeRecordKind.Equipment;
+				default:
+					return MergeRecordKind.ItemCombo;
+			}
+		}
 		if (StatsPattern.IsMatch(path))
 		{
 			return MergeRecordKind.StatsEntry;
@@ -71,6 +86,10 @@ public static class MergeRecordExtractor
 					return MergeRecordKind.Feat;
 				case "actionresourcedefinitions":
 					return MergeRecordKind.ActionResource;
+				case "races":
+					return MergeRecordKind.Race;
+				case "roottemplates":
+					return MergeRecordKind.RootTemplate;
 			}
 		}
 		return null;
@@ -89,7 +108,8 @@ public static class MergeRecordExtractor
 	/// <summary>
 	/// Parses one file's text by the reader its path calls for. SourcePath is set to the normalized path.
 	/// </summary>
-	public static List<MergeRecord> ReadFile(string path, string text)
+	/// <param name="idFilter">If set, only records whose Id it accepts are returned.</param>
+	public static List<MergeRecord> ReadFile(string path, string text, Predicate<string> idFilter = null)
 	{
 		var kind = GetKind(path);
 		if (kind == null || String.IsNullOrEmpty(text))
@@ -97,15 +117,33 @@ public static class MergeRecordExtractor
 			return new List<MergeRecord>();
 		}
 		var sourcePath = NormalizePath(path);
+		List<MergeRecord> records;
 		switch (kind.Value)
 		{
 			case MergeRecordKind.StatsEntry:
-				return StatsTxtReader.Read(text, sourcePath);
+				records = StatsTxtReader.Read(text, sourcePath);
+				break;
+			case MergeRecordKind.TreasureTable:
+				records = TreasureTableReader.Read(text, sourcePath);
+				break;
+			case MergeRecordKind.Equipment:
+				records = EquipmentTxtReader.Read(text, sourcePath);
+				break;
+			case MergeRecordKind.ItemCombo:
+				records = ItemCombosTxtReader.Read(text, sourcePath);
+				break;
 			case MergeRecordKind.LocaHandle:
-				return LocaXmlReader.Read(text, sourcePath);
+				records = LocaXmlReader.Read(text, sourcePath);
+				break;
 			default:
-				return LsxRecordReader.Read(text, sourcePath);
+				// The LSX reader filters while streaming, which matters for large RootTemplates files.
+				return LsxRecordReader.Read(text, sourcePath, idFilter);
 		}
+		if (idFilter != null)
+		{
+			records.RemoveAll(x => !idFilter(x.Id));
+		}
+		return records;
 	}
 
 	/// <summary>
@@ -125,11 +163,10 @@ public static class MergeRecordExtractor
 	}
 
 	/// <summary>
-	/// True for a Patch 8 MergedInto row: a list row with its own UUID that adds its items to another list.
+	/// True for a Patch 8 MergedInto row (lists and races): a row with its own UUID that adds to another row.
 	/// </summary>
 	public static bool IsAdditive(MergeRecord record)
 	{
-		return record.Kind != MergeRecordKind.StatsEntry && record.Kind != MergeRecordKind.LocaHandle
-			&& !String.IsNullOrEmpty(record.GetValue(LsxTableRules.MergedIntoAttribute));
+		return LsxTableRules.IsLsxKind(record.Kind) && !String.IsNullOrEmpty(record.GetValue(LsxTableRules.MergedIntoAttribute));
 	}
 }

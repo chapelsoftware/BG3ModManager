@@ -67,6 +67,13 @@ public class RealDataTests
 			{
 				back = LocaXmlReader.Read(LocaXmlWriter.Write(records), path);
 			}
+			else if (kind == MergeRecordKind.TreasureTable || kind == MergeRecordKind.Equipment || kind == MergeRecordKind.ItemCombo)
+			{
+				var written = kind == MergeRecordKind.TreasureTable ? TreasureTableWriter.Write(records)
+					: kind == MergeRecordKind.Equipment ? EquipmentTxtWriter.Write(records) : ItemCombosTxtWriter.Write(records);
+				back = MergeRecordExtractor.ReadFile(path, written);
+				Assert.True(text == written, $"Layout differs: {path}");
+			}
 			else
 			{
 				var region = records[0].Region;

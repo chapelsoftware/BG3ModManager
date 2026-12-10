@@ -243,4 +243,46 @@ public class MergePatchFileBuilderTests
 			Assert.False(MergePatchFileBuilder.IsBaseGameFolder(parts[1]), path);
 		}
 	}
+
+	[Fact]
+	public void Build_WritesAllOtherKinds()
+	{
+		var records = new List<MergeRecord>();
+		records.AddRange(TreasureTableReader.Read(TreasureTableTests.Larian, "Public/A/Stats/Generated/TreasureTable.txt"));
+		records.AddRange(EquipmentTxtReader.Read(EquipmentTxtTests.Larian, "Public/A/Stats/Generated/Equipment.txt"));
+		records.AddRange(ItemCombosTxtReader.Read(ItemCombosTxtTests.Larian, "Public/A/Stats/Generated/ItemCombos.txt"));
+		records.AddRange(LsxRecordReader.Read(RootTemplateTests.LsLibStyle, "Public/A/RootTemplates/_merged.lsf"));
+		records.Add(new MergeRecord
+		{
+			Kind = MergeRecordKind.Race, Key = "r1", Type = "Race", Region = "Races",
+			Fields = new List<MergeField> { new MergeField { Name = "UUID", ValueType = "guid", Value = "r1" } }
+		});
+
+		var files = MergePatchFileBuilder.Build(Identity(), records, Manifest());
+
+		Assert.Equal(new[]
+		{
+			$"Mods/{Folder}/BG3MM_MergePatch.json",
+			$"Mods/{Folder}/meta.lsx",
+			$"Public/{Folder}/Races/Races.lsx",
+			$"Public/{Folder}/RootTemplates/_merged.lsf.lsx",
+			$"Public/{Folder}/Stats/Generated/Equipment.txt",
+			$"Public/{Folder}/Stats/Generated/ItemCombos.txt",
+			$"Public/{Folder}/Stats/Generated/TreasureTable.txt",
+		}, files.Keys);
+
+		var tables = TreasureTableReader.Read(files[$"Public/{Folder}/Stats/Generated/TreasureTable.txt"], "x");
+		Assert.Equal(new[] { "TEST_Gold", "TEST_Supplies", "TEST_Trader" }, tables.Select(x => x.Key));
+		// The patch's tables are complete, so they replace rather than append.
+		Assert.DoesNotContain("CanMerge", files[$"Public/{Folder}/Stats/Generated/TreasureTable.txt"]);
+		Assert.StartsWith(TreasureTableWriter.Header, files[$"Public/{Folder}/Stats/Generated/TreasureTable.txt"]);
+
+		Assert.Equal(3, EquipmentTxtReader.Read(files[$"Public/{Folder}/Stats/Generated/Equipment.txt"], "x").Count);
+		Assert.Equal(new[] { "TEST_Combo", "TEST_Combo_1" }, ItemCombosTxtReader.Read(files[$"Public/{Folder}/Stats/Generated/ItemCombos.txt"], "x").Select(x => x.Key));
+
+		var templates = files[$"Public/{Folder}/RootTemplates/_merged.lsf.lsx"];
+		Assert.Contains("<region id=\"Templates\">", templates);
+		Assert.Equal(2, LsxRecordReader.Read(templates, "x").Count);
+		Assert.Equal("r1", Assert.Single(LsxRecordReader.Read(files[$"Public/{Folder}/Races/Races.lsx"], "x")).Key);
+	}
 }

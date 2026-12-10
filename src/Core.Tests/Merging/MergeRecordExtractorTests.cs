@@ -17,6 +17,14 @@ public class MergeRecordExtractorTests
 	[InlineData("Public/MyMod/ClassDescriptions/ClassDescriptions.lsx", MergeRecordKind.ClassDescription)]
 	[InlineData("Public/MyMod/Feats/Feats.lsx", MergeRecordKind.Feat)]
 	[InlineData("Public/MyMod/ActionResourceDefinitions/ActionResourceDefinitions.lsx", MergeRecordKind.ActionResource)]
+	[InlineData("Public/MyMod/Races/Races.lsx", MergeRecordKind.Race)]
+	[InlineData("Public/MyMod/RootTemplates/_merged.lsf", MergeRecordKind.RootTemplate)]
+	[InlineData("Public/MyMod/RootTemplates/Sub/0a1b2c3d.lsx", MergeRecordKind.RootTemplate)]
+	[InlineData("Public/MyMod/Stats/Generated/TreasureTable.txt", MergeRecordKind.TreasureTable)]
+	[InlineData("Public/MyMod/Stats/Generated/Data/TreasureTable.txt", MergeRecordKind.TreasureTable)]
+	[InlineData("Public/MyMod/Stats/Generated/Equipment.txt", MergeRecordKind.Equipment)]
+	[InlineData("Public/MyMod/Stats/Generated/Data/Equipment.txt", MergeRecordKind.Equipment)]
+	[InlineData("Public/MyMod/Stats/Generated/ItemCombos.txt", MergeRecordKind.ItemCombo)]
 	[InlineData("Localization/English/MyMod.loca", MergeRecordKind.LocaHandle)]
 	[InlineData("Localization/English/MyMod.loca.xml", MergeRecordKind.LocaHandle)]
 	[InlineData("Localization/English/Sub/english.xml", MergeRecordKind.LocaHandle)]
@@ -26,11 +34,11 @@ public class MergeRecordExtractorTests
 	}
 
 	[Theory]
-	[InlineData("Public/MyMod/Stats/Generated/TreasureTable.txt")]
-	[InlineData("Public/MyMod/Stats/Generated/Equipment.txt")]
+	[InlineData("Public/MyMod/Stats/Generated/SpellSet.txt")]
+	[InlineData("Public/MyMod/Stats/Generated/ItemTypes.txt")]
 	[InlineData("Public/MyMod/Stats/Generated/Data/Crimes.lsx")]
 	[InlineData("Public/MyMod/Stats/Generated/Data/Sub/Armor.txt")]
-	[InlineData("Public/MyMod/RootTemplates/_merged.lsf")]
+	[InlineData("Public/MyMod/RootTemplates/_merged.lsfx")]
 	[InlineData("Localization/French/MyMod.loca")]
 	[InlineData("Mods/MyMod/meta.lsx")]
 	[InlineData("Public/MyMod/Lists/readme.md")]
@@ -75,6 +83,40 @@ public class MergeRecordExtractorTests
 		var paths = MergeRecordExtractor.GetRelevantPaths(source);
 
 		Assert.Equal(new[] { "Gustav", "GustavDev", "GustavX", "Shared", "SharedDev" }, paths.Select(x => x.Split('/')[1]));
+	}
+
+	[Fact]
+	public void ReadFile_TreasureTableInDataFolderIsNotReadAsStats()
+	{
+		var records = MergeRecordExtractor.ReadFile("Public/A/Stats/Generated/Data/TreasureTable.txt", TreasureTableTests.Larian);
+
+		Assert.All(records, x => Assert.Equal(MergeRecordKind.TreasureTable, x.Kind));
+		Assert.Equal(3, records.Count);
+	}
+
+	[Fact]
+	public void ReadFile_IdFilterKeepsMatchingRecords()
+	{
+		var stats = MergeRecordExtractor.ReadFile("Public/A/Stats/Generated/Data/Passive.txt", "new entry \"A\"\nnew entry \"B\"\n", x => x == "StatsEntry:B");
+		var lsx = MergeRecordExtractor.ReadFile("Public/A/Progressions/Progressions.lsx", LsxRecordTests.Progressions, x => x.EndsWith("05"));
+
+		Assert.Equal("B", Assert.Single(stats).Key);
+		Assert.Equal("aaaaaaaa-0000-0000-0000-000000000005", Assert.Single(lsx).Key);
+	}
+
+	[Fact]
+	public void Extract_RaceMergedIntoRowIsAdditive()
+	{
+		var xml = "<save><region id=\"Races\"><node id=\"root\"><children>" +
+			"<node id=\"Race\"><attribute id=\"MergedInto\" type=\"guid\" value=\"r1\"/><attribute id=\"UUID\" type=\"guid\" value=\"r2\"/></node>" +
+			"<node id=\"Race\"><attribute id=\"Name\" type=\"FixedString\" value=\"Elf\"/><attribute id=\"UUID\" type=\"guid\" value=\"r3\"/></node>" +
+			"</children></node></region></save>";
+		var source = TestFileSource.Mod("A").Add("Public/A/Races/Races.lsx", xml);
+
+		var record = Assert.Single(MergeRecordExtractor.Extract(source));
+
+		Assert.Equal(MergeRecordKind.Race, record.Kind);
+		Assert.Equal("r3", record.Key);
 	}
 
 	[Fact]
