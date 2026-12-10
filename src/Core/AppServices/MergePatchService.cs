@@ -26,9 +26,7 @@ public class MergePatchService : ReactiveObject
 	/// </summary>
 	public const string Language = "English";
 
-	public const string RulesFileName = "MergeRules.json";
-
-	private MergeDecisionStore _decisions = new MergeDecisionStore();
+		private MergeDecisionStore _decisions = new MergeDecisionStore();
 	private readonly object _decisionsLock = new object();
 	private readonly SemaphoreSlim _buildLock = new SemaphoreSlim(1, 1);
 	private readonly object _manifestLock = new object();
@@ -43,7 +41,7 @@ public class MergePatchService : ReactiveObject
 	/// <summary>
 	/// Reads the records, merges them and builds the patch files. Created from Resources/MergeRules.json by LoadRules.
 	/// </summary>
-	public MergePatchPipelineShim Pipeline { get; private set; }
+	public MergePatchPipeline Pipeline { get; private set; }
 
 	/// <summary>
 	/// MergeRulesLoader.ComputeHash of the rules, part of the staleness fingerprint.
@@ -103,7 +101,7 @@ public class MergePatchService : ReactiveObject
 	/// </summary>
 	public void LoadRules()
 	{
-		var path = DivinityApp.GetAppDirectory(DivinityApp.PATH_RESOURCES, RulesFileName);
+		var path = DivinityApp.GetAppDirectory(DivinityApp.PATH_RESOURCES, DivinityApp.PATH_MERGE_RULES);
 		MergeRules rules;
 		try
 		{
@@ -114,7 +112,7 @@ public class MergePatchService : ReactiveObject
 			DivinityApp.Log($"Error loading merge rules from '{path}':\n{ex}");
 			rules = MergeRulesLoader.CreateDefault();
 		}
-		Pipeline = new MergePatchPipelineShim(rules);
+		Pipeline = new MergePatchPipeline(rules);
 		RulesVersion = MergeRulesLoader.ComputeHash(rules);
 	}
 
@@ -141,8 +139,7 @@ public class MergePatchService : ReactiveObject
 	}
 
 	/// <summary>
-	/// True for Compatibility Framework itself (a cooperative mod in MergeRules that loads after the patch), also recognised by its folder or name
-	/// while its UUID isn't in the rules.
+	/// True for Compatibility Framework itself: a cooperative mod in MergeRules that loads after the patch, or a mod with its folder or name.
 	/// </summary>
 	public bool IsCompatibilityFrameworkMod(DivinityModData mod)
 	{
@@ -954,7 +951,7 @@ public class MergePatchService : ReactiveObject
 		State = MergePatchState.Unknown;
 		StateDetails = "";
 		Writer = new LslibMergePatchWriter();
-		Pipeline = new MergePatchPipelineShim();
+		Pipeline = new MergePatchPipeline();
 		RulesVersion = MergeRulesLoader.ComputeHash(Pipeline.Engine.Rules);
 	}
 }

@@ -27,8 +27,10 @@ public class MergeClashResolverTests
 
 	private static List<MergeRecordResult> Merge(MergeEngine engine, MergeDecisionStore store)
 	{
-		var contested = new MergeContestedRecord
+		var contested = new MergeConflictSet
 		{
+			Kind = MergeRecordKind.StatsEntry,
+			Key = "WPN_Test_Sword",
 			Base = Sword("1d6", "1"),
 			Contenders = new List<MergeRecordLayer>
 			{
