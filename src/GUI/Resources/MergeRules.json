@@ -2,10 +2,10 @@
 	"Version": 1,
 	"CooperativeMods": [
 		{
-			"UUID": "",
+			"UUID": "67fbbd53-7c7d-4cfa-9409-6d737b4d92a9",
 			"Name": "Compatibility Framework",
 			"LoadAfterPatch": true,
-			"Notes": "Applies list and progression changes from other mods at runtime. Its UUID is a placeholder until confirmed from its meta.lsx."
+			"Notes": "Applies list and progression changes from other mods at runtime."
 		}
 	],
 	"CooperativeConfigPaths": [

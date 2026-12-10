@@ -3,10 +3,10 @@
 namespace DivinityModManager.Util.Merging;
 
 /// <summary>
-/// Merges a treasure table. A version with CanMerge 1 is added to the earlier table by the game rather than replacing it,
-/// so if every competing version has it there is nothing to merge. Otherwise the merged table is written in full (without CanMerge):
-/// object lines of each existing subtable are merged as a set, with lines for the same item but different chances or counts clashing,
-/// and subtables new in the mods are all added.
+/// Merges a treasure table. A definition with CanMerge 1 is added to the earlier table by the game rather than replacing it;
+/// LayeredRecordStore applies those appends when it flattens each version, and skips tables every mod only appends to.
+/// The merged table is written in full (MergePatchFileBuilder drops CanMerge): object lines of each existing subtable are
+/// merged as a set, with lines for the same item category but different values clashing, and subtables new in the mods are all added.
 /// </summary>
 internal class MergeTreasureTableMerger : MergeGroupedListMerger
 {
@@ -14,17 +14,6 @@ internal class MergeTreasureTableMerger : MergeGroupedListMerger
 	protected override string NewGroupsName => "Added subtables";
 	protected override string NewGroupsNoun => "loot";
 	protected override string EntryNoun => "loot entries";
-
-	private bool IsAppending(MergeRecord record) => !String.IsNullOrEmpty(KindRules.AppendFlagField) && record.GetValue(KindRules.AppendFlagField) == "1";
-
-	protected override List<MergeChildNode> GetEffectiveGroups(MergeRecord baseRecord, MergeRecordLayer layer)
-	{
-		if (IsAppending(layer.Record) && baseRecord != null)
-		{
-			return baseRecord.Children.Concat(layer.Record.Children).ToList();
-		}
-		return layer.Record.Children;
-	}
 
 	/// <summary>
 	/// The item an object line drops: its key, else the first value up to the first comma, without quotes.
@@ -60,7 +49,7 @@ internal class MergeTreasureTableMerger : MergeGroupedListMerger
 
 	protected override string FindCooperativeReason(MergeRecord baseRecord, List<MergeRecordLayer> layers)
 	{
-		if (layers.All(x => IsAppending(x.Record)))
+		if (layers.All(x => TreasureTableReader.IsCanMerge(x.Record)))
 		{
 			var names = layers.Select(MergeExplanations.GetModName).ToList();
 			return $"{MergeExplanations.JoinNamesWithQuantifier(names)} add to {GetRecordLabel(layers[layers.Count - 1].Record)} with {KindRules.AppendFlagField} 1, "

@@ -62,6 +62,11 @@ public static class MergeExplanations
 	/// </summary>
 	public static string Verb(int count, string singular, string plural) => count == 1 ? singular : plural;
 
+	/// <summary>
+	/// A value as shown in a sentence: "an empty value" for "", otherwise the value itself.
+	/// </summary>
+	public static string Show(string value) => value == "" ? "an empty value" : value;
+
 	public static bool IsQuotable(string value) => value == null || value.Length <= MaxQuotedLength;
 
 	/// <summary>
@@ -88,9 +93,9 @@ public static class MergeExplanations
 		}
 		if (baseValue == null)
 		{
-			return $"Only {modName} changes {field}: it sets it to {value}.";
+			return $"Only {modName} changes {field}: it sets it to {Show(value)}.";
 		}
-		return $"Only {modName} changes {field}, from {baseValue} to {value}.";
+		return $"Only {modName} changes {field}, from {Show(baseValue)} to {Show(value)}.";
 	}
 
 	public static string DescribeScalarSameChange(string field, IList<string> modNames, string value)
@@ -104,7 +109,7 @@ public static class MergeExplanations
 		{
 			return $"{subject} make the same change to {field}.";
 		}
-		return $"{subject} set {field} to {value}.";
+		return $"{subject} set {field} to {Show(value)}.";
 	}
 
 	/// <summary>
@@ -142,13 +147,13 @@ public static class MergeExplanations
 			{
 				parts.Add(value == null
 					? $"{subject} {Verb(names.Count, "removes", "remove")} {field}"
-					: $"{subject} {Verb(names.Count, "sets", "set")} {field} to {value}");
+					: $"{subject} {Verb(names.Count, "sets", "set")} {field} to {Show(value)}");
 			}
 			else
 			{
 				parts.Add(value == null
 					? $"{subject} {Verb(names.Count, "removes", "remove")} it"
-					: $"{subject} to {value}");
+					: $"{subject} to {Show(value)}");
 			}
 		}
 		return String.Join(", ", parts) + ".";

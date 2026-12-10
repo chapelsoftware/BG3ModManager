@@ -1,4 +1,5 @@
 ﻿using DivinityModManager.Models.Merging;
+using DivinityModManager.Util.Merging;
 
 using Xunit;
 
@@ -25,8 +26,22 @@ public class MergeGroupedListTests
 		return record;
 	}
 
-	private static MergeChildNode Subtable(string drops, params string[] objects) =>
-		Child("Subtable", new[] { "Drops", drops }, objects.Select(x => Child("Object", new[] { "Value", x })).ToArray());
+	/// <summary>
+	/// A subtable as TreasureTableReader reads it. Objects are "Category,values", e.g. "I_Gold,1,0,0,0,0,0,0,0".
+	/// </summary>
+	private static MergeChildNode Subtable(string drops, params string[] objects)
+	{
+		var subtable = Child(TreasureTableReader.SubtableId, new[] { TreasureTableReader.SubtableValueField, drops });
+		foreach (var line in objects)
+		{
+			var comma = line.IndexOf(',');
+			var category = line.Substring(0, comma);
+			var item = Child(TreasureTableReader.ObjectId, new[] { TreasureTableReader.CategoryField, category, TreasureTableReader.ValuesField, line.Substring(comma + 1) });
+			item.Key = category;
+			subtable.Children.Add(item);
+		}
+		return subtable;
+	}
 
 	private static MergeRecord Equipment(string weaponSet, params MergeChildNode[] groups)
 	{
@@ -46,10 +61,10 @@ public class MergeGroupedListTests
 	[Fact]
 	public void TreasureTable_AllCanMerge_NothingToMerge()
 	{
-		var baseRecord = Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0"));
+		var baseRecord = Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0"));
 		var result = Merge(baseRecord,
-			A(Table(true, Subtable("1,1", "\"I_Sword_A\",1,0,0,0,0,0,0,0"))),
-			B(Table(true, Subtable("1,1", "\"I_Shield_B\",1,0,0,0,0,0,0,0"))));
+			A(Table(true, Subtable("1,1", "I_Sword_A,1,0,0,0,0,0,0,0"))),
+			B(Table(true, Subtable("1,1", "I_Shield_B,1,0,0,0,0,0,0,0"))));
 
 		Assert.Null(result.Merged);
 		Assert.Equal(MergeStatus.Unchanged, result.Status);
@@ -59,10 +74,10 @@ public class MergeGroupedListTests
 	[Fact]
 	public void TreasureTable_BothAddSubtables_BothKept()
 	{
-		var gold = Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0");
+		var gold = Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0");
 		var result = Merge(Table(false, gold),
-			A(Table(false, gold, Subtable("1,1", "\"I_Sword_A\",1,0,0,0,0,0,0,0"))),
-			B(Table(false, gold, Subtable("-1", "\"I_Shield_B\",1,0,0,0,0,0,0,0"))));
+			A(Table(false, gold, Subtable("1,1", "I_Sword_A,1,0,0,0,0,0,0,0"))),
+			B(Table(false, gold, Subtable("-1", "I_Shield_B,1,0,0,0,0,0,0,0"))));
 
 		var added = result.GetField("Added subtables");
 		Assert.Equal(MergeStatus.AutoMerged, added.Status);
@@ -74,10 +89,10 @@ public class MergeGroupedListTests
 	[Fact]
 	public void TreasureTable_ObjectLinesInOneSubtable_AreUnioned()
 	{
-		var baseRecord = Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0"));
+		var baseRecord = Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0"));
 		var result = Merge(baseRecord,
-			A(Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0", "\"I_Sword_A\",1,0,0,0,0,0,0,0"))),
-			B(Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0", "\"I_Shield_B\",2,0,0,0,0,0,0,0"))));
+			A(Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0", "I_Sword_A,1,0,0,0,0,0,0,0"))),
+			B(Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0", "I_Shield_B,2,0,0,0,0,0,0,0"))));
 
 		var subtable = result.GetField("Subtable 1 (1,1)");
 		Assert.Equal(MergeStatus.AutoMerged, subtable.Status);
@@ -88,29 +103,40 @@ public class MergeGroupedListTests
 	[Fact]
 	public void TreasureTable_SameItemDifferentChance_NeedsDecision()
 	{
-		var baseRecord = Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0"));
+		var baseRecord = Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0"));
 		var result = Merge(baseRecord,
-			A(Table(false, Subtable("1,1", "\"I_Gold\",3,0,0,0,0,0,0,0"))),
-			B(Table(false, Subtable("1,1", "\"I_Gold\",5,0,0,0,0,0,0,0"))));
+			A(Table(false, Subtable("1,1", "I_Gold,3,0,0,0,0,0,0,0"))),
+			B(Table(false, Subtable("1,1", "I_Gold,5,0,0,0,0,0,0,0"))));
 
 		var subtable = result.GetField("Subtable 1 (1,1)");
 		Assert.Equal(MergeStatus.NeedsDecision, subtable.Status);
 		Assert.Contains("change the same loot entries in different ways", subtable.Explanation);
 		var line = Assert.Single(result.Merged.Children.Single().Children);
-		Assert.Equal("\"I_Gold\",5,0,0,0,0,0,0,0", line.Fields[0].Value);
+		Assert.Equal("5,0,0,0,0,0,0,0", line.Fields.Single(x => x.Name == "Values").Value);
 	}
 
 	[Fact]
-	public void TreasureTable_MixedCanMerge_AppendingModsAddOnTop()
+	public void TreasureTable_AppendingModFlattenedByTheStore_AddsOnTop()
 	{
-		var gold = Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0");
-		var result = Merge(Table(false, gold),
-			A(Table(true, Subtable("1,1", "\"I_Sword_A\",1,0,0,0,0,0,0,0"))),
-			B(Table(false, Subtable("1,1", "\"I_Gold\",1,0,0,0,0,0,0,0", "\"I_Gem_B\",1,0,0,0,0,0,0,0"))));
+		var gold = Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0");
+		var baseRecord = Table(false, gold);
+		var appending = LayeredRecordStore.Apply(baseRecord, Table(true, Subtable("1,1", "I_Sword_A,1,0,0,0,0,0,0,0")));
+		var result = Merge(baseRecord,
+			A(appending),
+			B(Table(false, Subtable("1,1", "I_Gold,1,0,0,0,0,0,0,0", "I_Gem_B,1,0,0,0,0,0,0,0"))));
 
 		Assert.NotNull(result.Merged);
 		Assert.Equal(2, result.Merged.Children.Count);
-		Assert.Equal(2, result.Merged.Children[0].Children.Count);
+		Assert.Equal(new[] { "I_Gold", "I_Gem_B" }, result.Merged.Children[0].Children.Select(x => x.Key));
+		Assert.Equal(new[] { "I_Sword_A" }, result.Merged.Children[1].Children.Select(x => x.Key));
+	}
+
+	[Fact]
+	public void TreasureTable_NewTableWithCanMerge_FlagIsNotAConflict()
+	{
+		var result = Merge(null,
+			A(Table(true, Subtable("1,1", "I_Sword_A,1,0,0,0,0,0,0,0"))),
+			B(Table(false, Subtable("1,1", "I_Gem_B,1,0,0,0,0,0,0,0"))));
 		Assert.Equal(MergeStatus.Unchanged, result.GetField("CanMerge").Status);
 		Assert.Null(result.Merged.GetField("CanMerge"));
 	}

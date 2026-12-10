@@ -33,20 +33,21 @@ public class MergeEngine
 	}
 
 	/// <summary>
-	/// Merges each contested record. Results are sorted by kind, then key.
+	/// Merges each record two or more mods change (as found by LayeredRecordStore). Results are sorted by kind, then key.
 	/// </summary>
 	/// <param name="decisions">Saved user decisions to apply. Optional.</param>
 	/// <param name="defaultToLaterMod">Settle clashes the user hasn't decided in favour of the mod loaded last (DefaultedToLaterMod).</param>
-	public List<MergeRecordResult> Merge(IEnumerable<MergeContestedRecord> records, MergeDecisionStore decisions = null, bool defaultToLaterMod = false)
+	public List<MergeRecordResult> Merge(IEnumerable<MergeConflictSet> conflicts, MergeDecisionStore decisions = null, bool defaultToLaterMod = false, CancellationToken token = default)
 	{
 		var results = new List<MergeRecordResult>();
-		foreach (var record in records)
+		foreach (var conflict in conflicts)
 		{
-			if (record?.AnyRecord == null)
+			token.ThrowIfCancellationRequested();
+			if (conflict == null || (conflict.Base == null && conflict.Contenders.All(x => x?.Record == null)))
 			{
 				continue;
 			}
-			results.Add(Merge(record.Base, record.Contenders, decisions, defaultToLaterMod));
+			results.Add(Merge(conflict.Base, conflict.Contenders, decisions, defaultToLaterMod));
 		}
 		return results.OrderBy(x => x.Kind).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();
 	}

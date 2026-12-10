@@ -5,16 +5,18 @@ using System.Text;
 namespace DivinityModManager.Util.Merging;
 
 /// <summary>
-/// The default merge rules, and reading/writing them as JSON (Resources/MergeRules.json ships the same rules as CreateDefault).
+/// The default merge rules, and reading/writing them as JSON. The GUI ships Resources/MergeRules.json
+/// (DivinityApp.PATH_RESOURCES / DivinityApp.PATH_MERGE_RULES, copied to the output by GUI.csproj's Resources\*.json item)
+/// with the same rules as CreateDefault.
 /// </summary>
 public static class MergeRulesLoader
 {
 	public const int CurrentVersion = 1;
 
 	/// <summary>
-	/// A placeholder until the Compatibility Framework's UUID is confirmed from its meta.lsx.
+	/// The Compatibility Framework's UUID, from its meta.lsx in the BG3-Community-Library-Team/BG3-Compatibility-Framework repository.
 	/// </summary>
-	public const string CompatibilityFrameworkUUID = "";
+	public const string CompatibilityFrameworkUUID = "67fbbd53-7c7d-4cfa-9409-6d737b4d92a9";
 
 	private static readonly JsonSerializerOptions _jsonOptions = CreateJsonOptions();
 
@@ -64,7 +66,7 @@ public static class MergeRulesLoader
 			UUID = CompatibilityFrameworkUUID,
 			Name = "Compatibility Framework",
 			LoadAfterPatch = true,
-			Notes = "Applies list and progression changes from other mods at runtime. Its UUID is a placeholder until confirmed from its meta.lsx."
+			Notes = "Applies list and progression changes from other mods at runtime."
 		});
 		rules.CooperativeConfigPaths.Add("Mods/*/ScriptExtender/CompatibilityFrameworkConfig.json");
 		rules.CooperativeConfigPaths.Add("Mods/*/ScriptExtender/CompatibilityFrameworkConfig.yaml");

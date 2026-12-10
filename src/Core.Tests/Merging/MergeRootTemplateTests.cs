@@ -12,9 +12,9 @@ public class MergeRootTemplateTests
 
 	private static MergeRecord Template(string[] namesAndValues, params MergeChildNode[] children)
 	{
-		var fields = new List<string> { "MapKey", MapKey, "Name", "Guard" };
+		var fields = new List<string> { "MapKey", MapKey, "Name", "Guard", "Type", "character" };
 		fields.AddRange(namesAndValues);
-		var record = Node(MergeRecordKind.RootTemplate, MapKey, "character", fields.ToArray(), children);
+		var record = Node(MergeRecordKind.RootTemplate, MapKey, "GameObjects", fields.ToArray(), children);
 		record.Region = "Templates";
 		return record;
 	}
@@ -119,7 +119,8 @@ public class MergeRootTemplateTests
 		Assert.Equal(MergeStatus.NeedsDecision, result.GetField("VisualTemplate").Status);
 		Assert.Equal(MergeStatus.AutoMerged, result.GetField("child:InventoryList[#0]").Status);
 		Assert.Equal("visual-b", result.Merged.GetValue("VisualTemplate"));
-		Assert.Equal("character", result.Merged.Type);
+		Assert.Equal("GameObjects", result.Merged.Type);
+		Assert.Equal("character", result.Merged.GetValue("Type"));
 		Assert.Equal("Templates", result.Merged.Region);
 	}
 }

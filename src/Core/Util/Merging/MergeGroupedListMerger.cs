@@ -37,11 +37,6 @@ internal abstract class MergeGroupedListMerger : MergeRecordMerger
 	/// </summary>
 	protected virtual string GetEntryClashKey(MergeChildNode entry) => null;
 
-	/// <summary>
-	/// A mod's groups, as they apply on top of the base.
-	/// </summary>
-	protected virtual List<MergeChildNode> GetEffectiveGroups(MergeRecord baseRecord, MergeRecordLayer layer) => layer.Record.Children;
-
 	public static string GetDescriptor(MergeChildNode group) => String.Join(", ", group.Fields.Select(x => x.Value));
 
 	private static List<KeyValuePair<string, MergeChildNode>> GetKeyedGroups(List<MergeChildNode> groups)
@@ -69,7 +64,7 @@ internal abstract class MergeGroupedListMerger : MergeRecordMerger
 		_newGroups = null;
 
 		var baseGroups = baseRecord != null ? GetKeyedGroups(baseRecord.Children) : new List<KeyValuePair<string, MergeChildNode>>();
-		var layerGroups = layers.Select(x => GetKeyedGroups(GetEffectiveGroups(baseRecord, x))).ToList();
+		var layerGroups = layers.Select(x => GetKeyedGroups(x.Record.Children)).ToList();
 		var baseKeys = new HashSet<string>(baseGroups.Select(x => x.Key), StringComparer.Ordinal);
 
 		for (var g = 0; g < baseGroups.Count; g++)

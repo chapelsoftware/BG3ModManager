@@ -195,4 +195,21 @@ public class MergeStatsEntryTests
 		Assert.StartsWith("Mod A and Mod C set Damage to 2d6, Mod B to 3d6.", result.GetField("Damage").Explanation);
 		Assert.StartsWith("Mod A, Mod B and Mod C all change", result.Explanation);
 	}
+
+	[Fact]
+	public void EmptyValues_AreNamedInExplanations()
+	{
+		var result = Merge(Sword("Icon", "Sword_Icon"), A(Sword("Icon", "")), B(Sword("Icon", "")));
+		Assert.Equal("Mod A and Mod B both set Icon to an empty value.", result.GetField("Icon").Explanation);
+	}
+
+	[Fact]
+	public void RecordExplanation_ShortensLongFieldLists()
+	{
+		var names = Enumerable.Range(1, 6).Select(x => $"Field{x}").ToList();
+		var baseRecord = Sword(names.SelectMany(x => new[] { x, "0" }).ToArray());
+		var changed = Sword(names.SelectMany(x => new[] { x, "1" }).ToArray());
+		var result = Merge(baseRecord, A(changed), B(changed.Clone()));
+		Assert.EndsWith("Combined automatically: Field1, Field2, Field3 and 3 more.", result.Explanation);
+	}
 }
