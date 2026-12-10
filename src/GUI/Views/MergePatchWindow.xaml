@@ -301,10 +301,7 @@
 													Style="{StaticResource CellText}"
 													Text="{Binding ResultValue}"
 													ToolTip="{Binding ResultValue}" />
-												<TextBlock
-													Width="170"
-													Style="{StaticResource CellText}"
-													Text="{Binding StatusText}">
+												<TextBlock Width="170" Text="{Binding StatusText}">
 													<TextBlock.Style>
 														<Style BasedOn="{StaticResource CellText}" TargetType="TextBlock">
 															<Style.Triggers>
