@@ -12,6 +12,7 @@
 		<Compile Include="..\Core\Enums\ModConflict*.cs;..\Core\Enums\Merge*.cs" Link="Linked\Enums\%(Filename)%(Extension)" />
 		<Compile Include="..\Core\Models\Conflicts\ModConflict*.cs" Link="Linked\Models\Conflicts\%(Filename)%(Extension)" />
 		<Compile Include="..\Core\Util\DivinityModConflictDetector.cs" Link="Linked\Util\%(Filename)%(Extension)" />
+		<Compile Include="..\Core\Util\DivinityModConflictFormatter.cs" Link="Linked\Util\%(Filename)%(Extension)" />
 		<Compile Include="..\Core\Models\Merging\**\*.cs" Link="Linked\Models\Merging\%(RecursiveDir)%(Filename)%(Extension)" />
 		<!-- Util/Merging/Pak holds the LSLib-backed code, which needs Windows. -->
 		<Compile Include="..\Core\Util\Merging\**\*.cs" Exclude="..\Core\Util\Merging\Pak\**" Link="Linked\Util\Merging\%(RecursiveDir)%(Filename)%(Extension)" />
