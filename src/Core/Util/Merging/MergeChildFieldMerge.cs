@@ -25,7 +25,8 @@ internal class MergeChildFieldMerge : MergeSetFieldMerge<MergeChildNode>
 		return MergeTextUtils.JoinList(nodes.Select(x => MergeChildNodes.GetDisplay(x, _rules)));
 	}
 
-	public MergeChildFieldMerge(string name, string noun, MergeKindRules rules, List<MergeChildNode> baseItems, List<MergeRecordLayer> layers, List<List<MergeChildNode>> modItems, Func<MergeChildNode, string> getClashKey = null)
+	/// <param name="ordered">False if the children's order doesn't matter (keyed children not in MergeKindRules.OrderedChildIds).</param>
+	public MergeChildFieldMerge(string name, string noun, MergeKindRules rules, List<MergeChildNode> baseItems, List<MergeRecordLayer> layers, List<List<MergeChildNode>> modItems, Func<MergeChildNode, string> getClashKey = null, bool ordered = true)
 		: base(name, noun, layers, x => MergeChildNodes.GetDisplay(x, rules))
 	{
 		_rules = rules;
@@ -37,7 +38,8 @@ internal class MergeChildFieldMerge : MergeSetFieldMerge<MergeChildNode>
 			Result.ModValues.Add(new KeyValuePair<string, string>(layers[i].ModUUID, Describe(modItems[i])));
 		}
 
-		Initialize(baseItems, modItems, MergeChildNodes.GetSignature, getClashKey ?? (x => MergeChildNodes.GetClashKey(x, rules)));
+		Func<MergeChildNode, string> getText = ordered ? MergeChildNodes.GetSignature : x => MergeChildNodes.GetCanonicalSignature(x, rules);
+		Initialize(baseItems, modItems, getText, getClashKey ?? (x => MergeChildNodes.GetClashKey(x, rules)), ordered);
 		UpdateMergedValue(-1);
 	}
 }

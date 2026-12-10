@@ -105,6 +105,22 @@ public class MergeThreeWayTests
 	}
 
 	[Fact]
+	public void Set_Unordered_ReorderIsNotAChangeAndBaseOrderIsKept()
+	{
+		IReadOnlyList<string> items(params string[] x) => x;
+		var reorder = MergeThreeWay.MergeSet(items("A", "B"), new[] { items("B", "A"), items("A", "B") }, x => x, null, false);
+		Assert.Empty(reorder.ChangedBy);
+		Assert.Equal(new[] { "A", "B" }, reorder.Items);
+
+		var same = MergeThreeWay.MergeSet(items("A", "B"), new[] { items("C", "B", "A"), items("A", "C", "B") }, x => x, null, false);
+		Assert.Equal(MergeStatus.AutoMerged, same.Status);
+		Assert.Equal(new[] { "A", "B", "C" }, same.Items);
+
+		var ordered = MergeThreeWay.MergeSet(items("A", "B"), new[] { items("B", "A"), items("A", "B") }, x => x);
+		Assert.Equal(new[] { 0 }, ordered.ChangedBy);
+	}
+
+	[Fact]
 	public void Set_WhitespaceOnlyDifference_IsNotAChange()
 	{
 		var result = Set("A;B", "A; B", "A;B");

@@ -102,7 +102,10 @@ internal class MergeChildPlan
 				var noun = rules?.GetChildKey(nodeId)?.Noun;
 				var baseItems = baseChildren?.Where(isMatch).ToList();
 				var modItems = layerChildren.Select(x => x.Where(isMatch).ToList()).ToList();
-				var merge = new MergeChildFieldMerge(name, !String.IsNullOrEmpty(noun) ? noun : $"{nodeId} nodes", rules, baseItems, layers, modItems);
+				// Keyed children are a set unless the rules keep their order; children without a key keep theirs.
+				var ordered = (rules != null && rules.IsOrderedChild(nodeId))
+					|| (baseItems ?? new List<MergeChildNode>()).Concat(modItems.SelectMany(x => x)).Any(x => MergeChildNodes.GetKey(x, rules) == "");
+				var merge = new MergeChildFieldMerge(name, !String.IsNullOrEmpty(noun) ? noun : $"{nodeId} nodes", rules, baseItems, layers, modItems, null, ordered);
 				merges.Add(merge);
 				plan._slots.Add(new Slot { NodeId = nodeId, Items = merge });
 			}

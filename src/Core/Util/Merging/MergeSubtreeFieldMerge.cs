@@ -29,21 +29,26 @@ internal class MergeSubtreeFieldMerge : MergeFieldMerge
 	}
 
 	/// <param name="subject">What the child is, in plain language, e.g. "this character's inventory".</param>
-	public MergeSubtreeFieldMerge(string name, string subject, MergeChildNode baseNode, List<MergeRecordLayer> layers, List<MergeChildNode> nodes) : base(name, layers)
+	/// <param name="rules">The kind's rules, for comparing subtrees whatever the order they list keyed children in.</param>
+	public MergeSubtreeFieldMerge(string name, string subject, MergeKindRules rules, MergeChildNode baseNode, List<MergeRecordLayer> layers, List<MergeChildNode> nodes) : base(name, layers)
 	{
 		_nodes = nodes;
 		Target = MergeFieldTarget.Children;
 
+		// Compared in canonical order, so a version that only lists the same children in another order doesn't change the subtree;
+		// it's shown with the base's value.
+		var canonicalBase = baseNode != null ? MergeChildNodes.GetCanonicalSignature(baseNode, rules) : null;
+		var canonical = nodes.Select(x => x != null ? MergeChildNodes.GetCanonicalSignature(x, rules) : null).ToList();
 		Result.BaseValue = baseNode != null ? MergeChildNodes.GetSignature(baseNode) : null;
-		var values = nodes.Select(x => x != null ? MergeChildNodes.GetSignature(x) : null).ToList();
+		var values = nodes.Select((x, i) => x == null ? null : canonical[i] == canonicalBase ? Result.BaseValue : MergeChildNodes.GetSignature(x)).ToList();
 		for (var i = 0; i < layers.Count; i++)
 		{
 			Result.ModValues.Add(new KeyValuePair<string, string>(layers[i].ModUUID, values[i]));
 		}
 
-		_scalar = MergeThreeWay.MergeScalar(Result.BaseValue, values);
+		_scalar = MergeThreeWay.MergeScalar(canonicalBase, canonical);
 		Result.Status = _scalar.Status;
-		Result.MergedValue = _scalar.Value;
+		Result.MergedValue = _scalar.LatestChange >= 0 ? values[_scalar.LatestChange] : Result.BaseValue;
 		MergedNode = _scalar.LatestChange >= 0 ? nodes[_scalar.LatestChange] : baseNode;
 
 		var changed = _scalar.ChangedBy;

@@ -47,10 +47,10 @@ internal abstract class MergeSetFieldMerge<T> : MergeFieldMerge
 	/// </summary>
 	protected abstract void UpdateMergedValue(int sourceIndex);
 
-	protected void Initialize(List<T> baseItems, List<List<T>> modItems, Func<T, string> getText, Func<T, string> getClashKey)
+	protected void Initialize(List<T> baseItems, List<List<T>> modItems, Func<T, string> getText, Func<T, string> getClashKey, bool ordered = true)
 	{
 		ModItems = modItems;
-		Set = MergeThreeWay.MergeSet<T>(baseItems, modItems, getText, getClashKey);
+		Set = MergeThreeWay.MergeSet<T>(baseItems, modItems, getText, getClashKey, ordered);
 		Result.Status = Set.Status;
 		MergedItems = Set.Items;
 		if (Set.ChangedBy.Count == 1)

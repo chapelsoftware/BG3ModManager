@@ -100,6 +100,24 @@ public class MergeRootTemplateTests
 	}
 
 	[Fact]
+	public void ReorderedChildren_AreNotAChangeAndKeepTheBaseOrder()
+	{
+		var baseRecord = Template(new[] { "VisualTemplate", "visual-base", "Stats", "Guard_Stats" }, Inventory("i1"), Tags("t1", "t2"));
+		var a = Template(new[] { "VisualTemplate", "visual-a", "Stats", "Guard_Stats" }, Tags("t2", "t1"), Inventory("i1"));
+		var b = Template(new[] { "VisualTemplate", "visual-base", "Stats", "Guard_Stats_Hard" }, Inventory("i1"), Tags("t1", "t2"));
+
+		var result = Merge(baseRecord, A(a), B(b));
+
+		var tags = result.GetField("child:Tags[#0]");
+		Assert.Equal(MergeStatus.Unchanged, tags.Status);
+		Assert.Equal("No mod changes this character's tags (Tags).", tags.Explanation);
+		Assert.Equal(tags.BaseValue, tags.ModValues[0].Value);
+		Assert.Equal(new[] { "InventoryList", "Tags" }, result.Merged.Children.Select(x => x.Id));
+		Assert.Equal(new[] { "t1", "t2" }, result.Merged.Children[1].Children.Select(x => x.Fields[0].Value));
+		Assert.EndsWith(" Mod A changes VisualTemplate; Mod B changes Stats. The merged version keeps both sets of changes.", result.Explanation);
+	}
+
+	[Fact]
 	public void SameChangeToSharedFields_AreAutoMerged()
 	{
 		var baseRecord = Template(new[] { "VisualTemplate", "visual-base" }, Inventory("i1"));

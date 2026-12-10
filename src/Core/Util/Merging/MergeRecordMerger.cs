@@ -111,18 +111,19 @@ internal abstract class MergeRecordMerger
 	}
 
 	/// <summary>
-	/// True if the versions differ from the base only in metadata fields (MergeKindRules.MetadataFields), so there is nothing to merge.
+	/// True if the versions differ from the base only in metadata fields (MergeKindRules.MetadataFields) or in the order they list
+	/// keyed children (MergeChildNodes.GetCanonicalOrder), i.e. they were re-saved without real changes, so there is nothing to merge.
 	/// False if there is no base, or the versions are all exactly the base.
 	/// </summary>
 	public static bool DiffersOnlyInMetadata(MergeRecord baseRecord, IEnumerable<MergeRecord> versions, MergeKindRules kindRules)
 	{
-		if (baseRecord == null || kindRules == null || kindRules.MetadataFields.Count == 0)
+		if (baseRecord == null || kindRules == null)
 		{
 			return false;
 		}
 		var records = versions.Where(x => x != null).ToList();
 		return records.Count > 0
-			&& records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord, kindRules.MetadataFields))
+			&& records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord, kindRules))
 			&& !records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord));
 	}
 
@@ -132,7 +133,7 @@ internal abstract class MergeRecordMerger
 	public static bool VersionsAgree(IEnumerable<MergeRecord> versions, MergeKindRules kindRules)
 	{
 		var records = versions.Where(x => x != null).ToList();
-		return records.Count > 1 && records.All(x => LayeredRecordStore.AreEquivalent(x, records[0], kindRules?.MetadataFields));
+		return records.Count > 1 && records.All(x => LayeredRecordStore.AreEquivalent(x, records[0], kindRules));
 	}
 
 	/// <summary>

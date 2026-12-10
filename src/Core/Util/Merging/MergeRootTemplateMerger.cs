@@ -74,7 +74,7 @@ internal class MergeRootTemplateMerger : MergeRecordMerger
 			var baseNode = baseChildren.FirstOrDefault(x => x.Key == slotKey).Value;
 			var nodes = layerChildren.Select(x => x.FirstOrDefault(y => y.Key == slotKey).Value).ToList();
 			var nodeId = (baseNode ?? nodes.First(x => x != null)).Id;
-			var merge = new MergeSubtreeFieldMerge(ChildFieldPrefix + slotKey, GetSubject(winner, nodeId), baseNode, layers, nodes);
+			var merge = new MergeSubtreeFieldMerge(ChildFieldPrefix + slotKey, GetSubject(winner, nodeId), KindRules, baseNode, layers, nodes);
 			merges.Add(merge);
 			_subtrees.Add(merge);
 		}

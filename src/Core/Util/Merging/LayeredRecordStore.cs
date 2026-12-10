@@ -170,7 +170,7 @@ public class LayeredRecordStore
 		}
 
 		var first = definitions[0].Record;
-		var metadataFields = _rules.GetKindRules(first.Kind)?.MetadataFields;
+		var kindRules = _rules.GetKindRules(first.Kind);
 		var conflict = new MergeConflictSet
 		{
 			Kind = first.Kind,
@@ -191,7 +191,7 @@ public class LayeredRecordStore
 			{
 				var candidate = Resolve(effective, group.Select(x => x.Record));
 				// A mod that defines the record without changing it (metadata aside) doesn't compete: fold it into the base.
-				if (effective != null && AreEquivalent(candidate, effective, metadataFields))
+				if (effective != null && AreEquivalent(candidate, effective, kindRules))
 				{
 					conflict.BaseModUUIDs.Add(mod.ModUUID);
 					continue;
@@ -218,7 +218,7 @@ public class LayeredRecordStore
 		// Every mod ships the same version (metadata aside), so the game gets it whatever the order. A later copy of the base
 		// version still competes, as it reverts the earlier mods' changes: the first contender always differs from the base.
 		var version = conflict.Contenders[0].Record;
-		if (conflict.Contenders.All(x => AreEquivalent(x.Record, version, metadataFields)))
+		if (conflict.Contenders.All(x => AreEquivalent(x.Record, version, kindRules)))
 		{
 			return null;
 		}
@@ -299,7 +299,7 @@ public class LayeredRecordStore
 	/// True if the records mean the same to the game: same type, using, field values (in any order) and children
 	/// (in order). Source paths and LSX value types are ignored.
 	/// </summary>
-	public static bool AreEquivalent(MergeRecord a, MergeRecord b) => AreEquivalent(a, b, null);
+	public static bool AreEquivalent(MergeRecord a, MergeRecord b) => AreEquivalent(a, b, (ICollection<string>)null);
 
 	/// <summary>
 	/// True if the records mean the same to the game, as AreEquivalent(a, b), not counting the named attributes of the records themselves
@@ -313,7 +313,27 @@ public class LayeredRecordStore
 			return a == b;
 		}
 		return a.Kind == b.Kind && a.Key == b.Key && a.Type == b.Type && a.Using == b.Using
-			&& FieldsEqual(WithoutFields(a.Fields, ignoredFields), WithoutFields(b.Fields, ignoredFields)) && ChildrenEqual(a.Children, b.Children);
+			&& FieldsEqual(WithoutFields(a.Fields, ignoredFields), WithoutFields(b.Fields, ignoredFields)) && ChildrenEqual(a.Children, b.Children, null);
+	}
+
+	/// <summary>
+	/// True if the records mean the same to the game under the kind's rules: metadata fields (MergeKindRules.MetadataFields) aren't
+	/// compared, and children are compared in canonical order (MergeChildNodes.GetCanonicalOrder), so keyed children match by node id
+	/// and key whatever their order, as the mergers match them.
+	/// </summary>
+	public static bool AreEquivalent(MergeRecord a, MergeRecord b, MergeKindRules kindRules)
+	{
+		if (kindRules == null)
+		{
+			return AreEquivalent(a, b);
+		}
+		if (a == null || b == null)
+		{
+			return a == b;
+		}
+		return a.Kind == b.Kind && a.Key == b.Key && a.Type == b.Type && a.Using == b.Using
+			&& FieldsEqual(WithoutFields(a.Fields, kindRules.MetadataFields), WithoutFields(b.Fields, kindRules.MetadataFields))
+			&& ChildrenEqual(a.Children, b.Children, kindRules);
 	}
 
 	private static List<MergeField> WithoutFields(List<MergeField> fields, ICollection<string> ignoredFields)
@@ -339,15 +359,21 @@ public class LayeredRecordStore
 		return b.All(x => values.TryGetValue(x.Name, out var value) && value == x.Value);
 	}
 
-	private static bool ChildrenEqual(List<MergeChildNode> a, List<MergeChildNode> b)
+	/// <param name="rules">Compares children in canonical order under these rules, or in their own order if null.</param>
+	private static bool ChildrenEqual(List<MergeChildNode> a, List<MergeChildNode> b, MergeKindRules rules)
 	{
 		if (a.Count != b.Count)
 		{
 			return false;
 		}
+		if (rules != null)
+		{
+			a = MergeChildNodes.GetCanonicalOrder(a, rules);
+			b = MergeChildNodes.GetCanonicalOrder(b, rules);
+		}
 		for (var i = 0; i < a.Count; i++)
 		{
-			if (a[i].Id != b[i].Id || !FieldsEqual(a[i].Fields, b[i].Fields) || !ChildrenEqual(a[i].Children, b[i].Children))
+			if (a[i].Id != b[i].Id || !FieldsEqual(a[i].Fields, b[i].Fields) || !ChildrenEqual(a[i].Children, b[i].Children, rules))
 			{
 				return false;
 			}
