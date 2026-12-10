@@ -22,6 +22,17 @@ public class MergeDecision
 	/// </summary>
 	public string ContenderFingerprint { get; set; }
 
+	/// <summary>
+	/// Each competing mod's value when the choice was made, by mod UUID, so the UI can say which mod changed the field since.
+	/// </summary>
+	public List<KeyValuePair<string, string>> ModValues { get; set; }
+
+	/// <summary>
+	/// True if the value came from "Use the later mod for all the rest" rather than a choice for this field.
+	/// The merge engine reports such fields as MergeStatus.DefaultedToLaterMod, so they stay flagged.
+	/// </summary>
+	public bool IsDefaulted { get; set; }
+
 	public DateTimeOffset DecidedAt { get; set; }
 
 	public override string ToString() => $"[MergeDecision] RecordId({RecordId}) FieldName({FieldName}) ChosenModUUID({ChosenModUUID})";
@@ -32,5 +43,6 @@ public class MergeDecision
 		FieldName = "";
 		ChosenModUUID = "";
 		ContenderFingerprint = "";
+		ModValues = new List<KeyValuePair<string, string>>();
 	}
 }
