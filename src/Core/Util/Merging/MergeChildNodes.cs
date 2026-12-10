@@ -1,0 +1,71 @@
+﻿using DivinityModManager.Models.Merging;
+
+namespace DivinityModManager.Util.Merging;
+
+/// <summary>
+/// Matching and describing LSX child nodes when merging.
+/// </summary>
+public static class MergeChildNodes
+{
+	/// <summary>
+	/// The value a child is matched by: its Key if set, otherwise the key attribute from the rules, otherwise "".
+	/// </summary>
+	public static string GetKey(MergeChildNode node, MergeKindRules rules)
+	{
+		if (!String.IsNullOrEmpty(node.Key))
+		{
+			return node.Key;
+		}
+		var rule = rules?.GetChildKey(node.Id);
+		if (rule != null)
+		{
+			return node.Fields.FirstOrDefault(x => x.Name == rule.KeyAttribute)?.Value ?? "";
+		}
+		return "";
+	}
+
+	/// <summary>
+	/// A child with no key and no attributes only groups other children (e.g. a Progression's SubClasses), so it's merged inside.
+	/// </summary>
+	public static bool IsContainer(MergeChildNode node, MergeKindRules rules) => node.Fields.Count == 0 && GetKey(node, rules) == "";
+
+	/// <summary>
+	/// The full content of a child as text, used to compare children: "SubClass{Object=...}".
+	/// </summary>
+	public static string GetSignature(MergeChildNode node)
+	{
+		var fields = String.Join(", ", node.Fields.Select(x => $"{x.Name}={x.Value}"));
+		var signature = $"{node.Id}{{{fields}}}";
+		if (node.Children.Count > 0)
+		{
+			signature += "[" + String.Join(", ", node.Children.Select(GetSignature)) + "]";
+		}
+		return signature;
+	}
+
+	/// <summary>
+	/// A short description of a child for the UI: its key if that's all it holds, otherwise its signature.
+	/// </summary>
+	public static string GetDisplay(MergeChildNode node, MergeKindRules rules)
+	{
+		var key = GetKey(node, rules);
+		if (key != "" && node.Children.Count == 0)
+		{
+			var keyAttribute = rules?.GetChildKey(node.Id)?.KeyAttribute;
+			if (node.Fields.All(x => x.Name == keyAttribute || x.Value == key))
+			{
+				return key;
+			}
+		}
+		return GetSignature(node);
+	}
+
+	/// <summary>
+	/// Children with the same node id and key are the same child; if their content differs they clash.
+	/// </summary>
+	public static string GetClashKey(MergeChildNode node, MergeKindRules rules)
+	{
+		var key = GetKey(node, rules);
+		return key != "" ? $"{node.Id}|{key}" : null;
+	}
+}
