@@ -1,4 +1,4 @@
-
+﻿
 using AutoUpdaterDotNET;
 
 using DivinityModManager.AppServices;
@@ -2905,7 +2905,8 @@ Directory the zip will be extracted to:
 	{
 		if (SelectedProfile != null && SelectedModOrder != null)
 		{
-			UpdateOrderFromActiveMods();
+			// Export runs on a background thread; the order update touches UI-bound collections and starts the conflict check.
+			await Observable.Start(UpdateOrderFromActiveMods, RxApp.MainThreadScheduler);
 			DeleteModCrashSanityCheck();
 
 			var outputAdventureMod = SelectedAdventureMod;
