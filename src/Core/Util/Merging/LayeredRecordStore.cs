@@ -1,0 +1,308 @@
+﻿using DivinityModManager.Models.Merging;
+
+namespace DivinityModManager.Util.Merging;
+
+/// <summary>
+/// Layers the base game and the active mods in load order and finds the records two or more mods change.
+/// <para>
+/// How a record's layers combine, per merge-plan §1: each new definition replaces the record whole, except a stats
+/// entry that inherits from itself (using "SameName"), whose fields apply on top of the previous definition.
+/// </para>
+/// <para>
+/// To keep memory low, the first pass only indexes which mods define which keys. Full records are read in a second
+/// pass, for contested keys only, and base game files are only parsed for the record kinds that are contested.
+/// </para>
+/// </summary>
+public class LayeredRecordStore
+{
+	private readonly List<IMergeFileSource> _baseSources;
+	private readonly List<IMergeFileSource> _modSources;
+
+	private class FileIndex
+	{
+		public string Path { get; set; }
+		public List<string> RecordIds { get; set; }
+	}
+
+	private class Definition
+	{
+		/// <summary>
+		/// The mod's index in the load order, or -1 for the base game.
+		/// </summary>
+		public int ModIndex { get; set; }
+		public MergeRecord Record { get; set; }
+	}
+
+	/// <param name="baseGameSources">The base game paks, in layer order (Shared, Gustav, GustavX...).</param>
+	/// <param name="modSources">The active mods, in effective load order, without the merge patch itself.</param>
+	public LayeredRecordStore(IEnumerable<IMergeFileSource> baseGameSources, IEnumerable<IMergeFileSource> modSources)
+	{
+		_baseSources = baseGameSources?.Where(x => x != null).ToList() ?? new List<IMergeFileSource>();
+		_modSources = modSources?.Where(x => x != null).ToList() ?? new List<IMergeFileSource>();
+	}
+
+	/// <summary>
+	/// Every record that two or more mods change, sorted by kind then key.
+	/// </summary>
+	public List<MergeConflictSet> FindConflicts(CancellationToken token = default)
+	{
+		// Pass 1: which mods define which record ids.
+		var modsById = new Dictionary<string, List<int>>();
+		var modFiles = new List<List<FileIndex>>();
+		for (var i = 0; i < _modSources.Count; i++)
+		{
+			var files = new List<FileIndex>();
+			var source = _modSources[i];
+			foreach (var path in MergeRecordExtractor.GetRelevantPaths(source))
+			{
+				token.ThrowIfCancellationRequested();
+				var ids = new List<string>();
+				foreach (var record in MergeRecordExtractor.ReadFile(path, source.ReadText(path)))
+				{
+					if (MergeRecordExtractor.IsAdditive(record))
+					{
+						continue;
+					}
+					var id = record.Id;
+					if (!modsById.TryGetValue(id, out var mods))
+					{
+						mods = new List<int>();
+						modsById.Add(id, mods);
+					}
+					if (mods.Count == 0 || mods[mods.Count - 1] != i)
+					{
+						mods.Add(i);
+					}
+					ids.Add(id);
+				}
+				if (ids.Count > 0)
+				{
+					files.Add(new FileIndex { Path = path, RecordIds = ids });
+				}
+			}
+			modFiles.Add(files);
+		}
+
+		var contested = new HashSet<string>(modsById.Where(x => x.Value.Count > 1).Select(x => x.Key));
+		modsById = null;
+		if (contested.Count == 0)
+		{
+			return new List<MergeConflictSet>();
+		}
+
+		// Pass 2: read the full records of contested ids, in layer order.
+		var definitions = new Dictionary<string, List<Definition>>();
+		void AddDefinition(int modIndex, MergeRecord record)
+		{
+			if (!definitions.TryGetValue(record.Id, out var list))
+			{
+				list = new List<Definition>();
+				definitions.Add(record.Id, list);
+			}
+			list.Add(new Definition { ModIndex = modIndex, Record = record });
+		}
+
+		var contestedKinds = new HashSet<MergeRecordKind>(contested.Select(x => Enum.Parse<MergeRecordKind>(x.Substring(0, x.IndexOf(':')))));
+		foreach (var source in _baseSources)
+		{
+			foreach (var path in MergeRecordExtractor.GetRelevantPaths(source))
+			{
+				var kind = MergeRecordExtractor.GetKind(path);
+				if (kind == null || !contestedKinds.Contains(kind.Value))
+				{
+					continue;
+				}
+				token.ThrowIfCancellationRequested();
+				foreach (var record in MergeRecordExtractor.ReadFile(path, source.ReadText(path)))
+				{
+					if (contested.Contains(record.Id) && !MergeRecordExtractor.IsAdditive(record))
+					{
+						AddDefinition(-1, record);
+					}
+				}
+			}
+		}
+
+		for (var i = 0; i < _modSources.Count; i++)
+		{
+			var source = _modSources[i];
+			foreach (var file in modFiles[i])
+			{
+				if (!file.RecordIds.Any(contested.Contains))
+				{
+					continue;
+				}
+				token.ThrowIfCancellationRequested();
+				foreach (var record in MergeRecordExtractor.ReadFile(file.Path, source.ReadText(file.Path)))
+				{
+					if (contested.Contains(record.Id) && !MergeRecordExtractor.IsAdditive(record))
+					{
+						AddDefinition(i, record);
+					}
+				}
+			}
+		}
+
+		var results = new List<MergeConflictSet>();
+		foreach (var kvp in definitions)
+		{
+			var conflict = CreateConflict(kvp.Value);
+			if (conflict != null)
+			{
+				results.Add(conflict);
+			}
+		}
+		return results.OrderBy(x => x.Kind).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();
+	}
+
+	private MergeConflictSet CreateConflict(List<Definition> definitions)
+	{
+		var first = definitions[0].Record;
+		var conflict = new MergeConflictSet
+		{
+			Kind = first.Kind,
+			Key = first.Key
+		};
+
+		MergeRecord effective = null;
+		foreach (var definition in definitions.Where(x => x.ModIndex < 0))
+		{
+			effective = Apply(effective, definition.Record);
+		}
+
+		var started = false;
+		foreach (var group in definitions.Where(x => x.ModIndex >= 0).GroupBy(x => x.ModIndex).OrderBy(x => x.Key))
+		{
+			var mod = _modSources[group.Key];
+			if (!started)
+			{
+				var candidate = Resolve(effective, group.Select(x => x.Record));
+				// A mod that defines the record without changing it doesn't compete: fold it into the base.
+				if (effective != null && AreEquivalent(candidate, effective))
+				{
+					conflict.BaseModUUIDs.Add(mod.ModUUID);
+					continue;
+				}
+				started = true;
+				conflict.Base = effective;
+			}
+			conflict.Contenders.Add(new MergeRecordLayer
+			{
+				ModUUID = mod.ModUUID,
+				ModName = mod.ModName,
+				Record = Resolve(conflict.Base, group.Select(x => x.Record))
+			});
+		}
+
+		if (!started)
+		{
+			conflict.Base = effective;
+		}
+		return conflict.Contenders.Count > 1 ? conflict : null;
+	}
+
+	/// <summary>
+	/// Applies definitions in order on top of a starting record (which may be null) and returns the flat result.
+	/// The start record isn't changed.
+	/// </summary>
+	public static MergeRecord Resolve(MergeRecord start, IEnumerable<MergeRecord> definitions)
+	{
+		var result = start;
+		foreach (var definition in definitions)
+		{
+			result = Apply(result, definition);
+		}
+		return result?.Clone();
+	}
+
+	/// <summary>
+	/// The record after one more definition is loaded on top of previous (which may be null).
+	/// A stats entry with using "itself" applies its fields on top of previous and keeps previous's type (unless it
+	/// sets one) and using. Any other definition replaces the record whole. Returns a new record.
+	/// </summary>
+	public static MergeRecord Apply(MergeRecord previous, MergeRecord definition)
+	{
+		if (!IsSelfUsing(definition))
+		{
+			return definition.Clone();
+		}
+
+		if (previous == null)
+		{
+			// Nothing to inherit from. Drop the broken self reference so the result is flat.
+			var orphan = definition.Clone();
+			orphan.Using = "";
+			return orphan;
+		}
+
+		var result = previous.Clone();
+		result.SourcePath = definition.SourcePath;
+		if (!String.IsNullOrEmpty(definition.Type))
+		{
+			result.Type = definition.Type;
+		}
+		foreach (var field in definition.Fields)
+		{
+			var existing = result.GetField(field.Name);
+			if (existing != null)
+			{
+				existing.Value = field.Value;
+				existing.ValueType = field.ValueType;
+			}
+			else
+			{
+				result.Fields.Add(field.Clone());
+			}
+		}
+		return result;
+	}
+
+	public static bool IsSelfUsing(MergeRecord record)
+	{
+		return record.Kind == MergeRecordKind.StatsEntry && !String.IsNullOrEmpty(record.Using) && record.Using == record.Key;
+	}
+
+	/// <summary>
+	/// True if the records mean the same to the game: same type, using, field values (in any order) and children
+	/// (in order). Source paths and LSX value types are ignored.
+	/// </summary>
+	public static bool AreEquivalent(MergeRecord a, MergeRecord b)
+	{
+		if (a == null || b == null)
+		{
+			return a == b;
+		}
+		return a.Kind == b.Kind && a.Key == b.Key && a.Type == b.Type && a.Using == b.Using
+			&& FieldsEqual(a.Fields, b.Fields) && ChildrenEqual(a.Children, b.Children);
+	}
+
+	private static bool FieldsEqual(List<MergeField> a, List<MergeField> b)
+	{
+		if (a.Count != b.Count)
+		{
+			return false;
+		}
+		var values = new Dictionary<string, string>();
+		foreach (var field in a)
+		{
+			values[field.Name] = field.Value;
+		}
+		return b.All(x => values.TryGetValue(x.Name, out var value) && value == x.Value);
+	}
+
+	private static bool ChildrenEqual(List<MergeChildNode> a, List<MergeChildNode> b)
+	{
+		if (a.Count != b.Count)
+		{
+			return false;
+		}
+		for (var i = 0; i < a.Count; i++)
+		{
+			if (a[i].Id != b[i].Id || !FieldsEqual(a[i].Fields, b[i].Fields) || !ChildrenEqual(a[i].Children, b[i].Children))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
