@@ -1,0 +1,85 @@
+name: Build
+
+# This workflow lives only in the chapelsoftware fork, on master. Feature
+# branches are cut from upstream/master and don't contain it; build one with:
+#   gh workflow run build.yml -f ref=<branch>
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: false
+        default: master
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+
+      # LSLib generates its Osiris story parsers with GPLex/GPPG, which aren't in
+      # its repo. URLs are the ones LSLib's README gives. LSLib.csproj looks for
+      # both tools in External/lslib/External/gppg/binaries.
+      # LSLib generates its Osiris story parsers with GPLex/GPPG, which aren't in
+      # its repo. URLs are the ones LSLib's README gives. LSLib.csproj looks for
+      # both tools in External/lslib/External/gppg/binaries.
+      - name: Fetch GPLex and GPPG
+        shell: pwsh
+        run: |
+          $tmp = "$env:RUNNER_TEMP/parsers"
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          Invoke-WebRequest https://s3.eu-central-1.amazonaws.com/nb-stor/dos-legacy/ExportTool/gplex-distro-1_2_2.zip -OutFile "$tmp/gplex.zip"
+          Invoke-WebRequest https://s3.eu-central-1.amazonaws.com/nb-stor/dos-legacy/ExportTool/gppg-distro-1_5_2.zip -OutFile "$tmp/gppg.zip"
+          Expand-Archive "$tmp/gplex.zip" -DestinationPath "$tmp/gplex" -Force
+          Expand-Archive "$tmp/gppg.zip" -DestinationPath "$tmp/gppg" -Force
+          $bin = "External/lslib/External/gppg/binaries"
+          New-Item -ItemType Directory -Force $bin | Out-Null
+          Copy-Item (Get-ChildItem -Recurse "$tmp/gppg" -Filter Gppg.exe | Select-Object -First 1).FullName $bin
+          Copy-Item (Get-ChildItem -Recurse "$tmp/gplex" -Filter gplex.exe | Select-Object -First 1).FullName $bin
+          Get-ChildItem $bin
+
+      # LSLib and LSLibStats generate their parsers in a pre-build target too,
+      # but too late for the compiler to see them on a clean checkout, so
+      # generate them first.
+      - name: Generate LSLib parsers
+        shell: pwsh
+        run: |
+          $bin = (Resolve-Path "External/lslib/External/gppg/binaries").Path
+          Get-ChildItem -Recurse External/lslib/LSLib, External/lslib/LSLibStats -Include *.lex, *.yy | ForEach-Object {
+            $tool = if ($_.Extension -eq ".lex") { "$bin/gplex.exe" } else { "$bin/Gppg.exe" }
+            & $tool "/out:$($_.FullName).cs" $_.FullName
+            if ($LASTEXITCODE) { exit 1 }
+            "$($_.FullName).cs"
+          }
+
+      # The runner's default SDK is newer than the projects expect.
+      - name: Pin .NET 8 SDK
+        shell: pwsh
+        run: |
+          $v = (dotnet --list-sdks | Select-String '^8\.' | Select-Object -Last 1).ToString().Split(' ')[0]
+          "{ ""sdk"": { ""version"": ""$v"", ""rollForward"": ""latestFeature"" } }" | Set-Content global.json
+          dotnet --version
+
+      # GeneratePackageOnBuild=false: CrossSpeak packs a NuGet package on build,
+      # which we don't need and which fails on CI.
+      # Release, not Publish/PublishTest: NuGet restore evaluates LSLibNative
+      # with the solution configuration name, and it only defines Debug/Release.
+      - name: Build
+        run: msbuild BG3ModManager.sln -restore /p:Configuration=Release /p:Platform=x64 /p:GeneratePackageOnBuild=false /m /v:minimal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BG3ModManager-build-${{ github.run_number }}
+          path: bin/Release/
+          if-no-files-found: error
