@@ -173,6 +173,14 @@ public class DivinityModData : DivinityBaseModData, ISelectable
 	[ObservableAsProperty] public Visibility ToolkitIconVisibility { get; }
 	[ObservableAsProperty] public ScriptExtenderIconType ExtenderIcon { get; }
 
+	/// <summary>
+	/// The most severe file conflict this mod is part of, set by ModConflictService. Separate from the meta.lsx Conflicts.
+	/// </summary>
+	[Reactive] public ModConflictSeverity DataConflictSeverity { get; set; }
+	[Reactive] public string DataConflictToolTip { get; set; }
+	[ObservableAsProperty] public Visibility DataConflictIconVisibility { get; }
+	[ObservableAsProperty] public Visibility DataConflictsVisibility { get; }
+
 	[Reactive] public bool HasScriptExtenderSettings { get; set; }
 
 	[Reactive] public bool IsEditorMod { get; set; }
@@ -461,6 +469,14 @@ public class DivinityModData : DivinityBaseModData, ISelectable
 
 		missingDepConn.Select(x => BuildMissingDependencyToolTip())
 			.ToUIProperty(this, x => x.MissingDependencyToolTip, string.Empty);
+
+		this.WhenAnyValue(x => x.DataConflictSeverity, x => x >= ModConflictSeverity.Warning)
+			.Select(PropertyConverters.BoolToVisibility)
+			.ToUIProperty(this, x => x.DataConflictIconVisibility, Visibility.Collapsed);
+
+		this.WhenAnyValue(x => x.DataConflictToolTip, x => !String.IsNullOrEmpty(x))
+			.Select(PropertyConverters.BoolToVisibility)
+			.ToUIProperty(this, x => x.DataConflictsVisibility, Visibility.Collapsed);
 
 		this.WhenAnyValue(x => x.IsActive, x => x.IsForceLoaded, x => x.IsForceLoadedMergedMod,
 			x => x.ForceAllowInLoadOrder).Subscribe((b) =>

@@ -99,6 +99,10 @@ public class DivinityModManagerSettings : ReactiveObject
 	[SettingsEntry("Skip Checking for Missing Mods", "If a load order is missing mods, no warnings will be displayed")]
 	[DataMember, Reactive] public bool DisableMissingModWarnings { get; set; }
 
+	[DefaultValue(true)]
+	[SettingsEntry("Detect Mod File Conflicts", "Check active mods for files that more than one mod provides, and show which mod's file the game uses\nSee Tools > Show Mod Conflicts")]
+	[DataMember, Reactive] public bool EnableConflictDetection { get; set; }
+
 	[DefaultValue(false)]
 	[Reactive] public bool DisplayFileNames { get; set; }
 
