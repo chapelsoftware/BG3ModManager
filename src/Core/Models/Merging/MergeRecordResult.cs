@@ -26,9 +26,22 @@ public class MergeRecordResult
 	public List<MergeFieldResult> Fields { get; set; }
 
 	/// <summary>
-	/// The status needing the most attention among the fields.
+	/// True if the merged record keeps changes that load order alone would lose: changes from two or more mods, or from a mod
+	/// that isn't loaded last, even when no field is changed by more than one mod. Such a record counts as merged (AutoMerged).
 	/// </summary>
-	public MergeStatus Status => Fields.Count > 0 ? Fields.Max(x => x.Status) : MergeStatus.Unchanged;
+	public bool CombinesChanges { get; set; }
+
+	/// <summary>
+	/// The status needing the most attention among the fields, and at least AutoMerged when the record combines changes.
+	/// </summary>
+	public MergeStatus Status
+	{
+		get
+		{
+			var status = Fields.Count > 0 ? Fields.Max(x => x.Status) : MergeStatus.Unchanged;
+			return CombinesChanges && status < MergeStatus.AutoMerged ? MergeStatus.AutoMerged : status;
+		}
+	}
 
 	public string Explanation { get; set; }
 

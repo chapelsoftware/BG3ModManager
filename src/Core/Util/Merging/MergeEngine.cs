@@ -81,6 +81,7 @@ public class MergeEngine
 		result.Contenders = fresh.Contenders;
 		result.Merged = fresh.Merged;
 		result.Fields = fresh.Fields;
+		result.CombinesChanges = fresh.CombinesChanges;
 		result.Explanation = fresh.Explanation;
 	}
 

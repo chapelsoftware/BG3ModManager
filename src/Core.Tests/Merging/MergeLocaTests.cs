@@ -18,7 +18,7 @@ public class MergeLocaTests
 		Assert.Equal("Firebolt", result.Merged.GetValue("Text"));
 		Assert.Equal("6", result.Merged.GetValue("Version"));
 		Assert.Equal(MergeStatus.Unchanged, result.GetField("Version").Status);
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 	}
 
 	[Fact]

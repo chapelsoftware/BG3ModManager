@@ -122,7 +122,7 @@ public class MergeRootTemplateTests
 			A(Template(new[] { "VisualTemplate", "visual-a", "Stats", "Guard_Stats" })),
 			B(Template(new[] { "VisualTemplate", "visual-base", "Stats", "Guard_Stats_Hard" })));
 
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 		Assert.Equal("visual-a", result.Merged.GetValue("VisualTemplate"));
 		Assert.Equal("Guard_Stats_Hard", result.Merged.GetValue("Stats"));
 	}
@@ -178,7 +178,7 @@ public class MergeRootTemplateTests
 			A(Template(Array.Empty<string>(), Child("Script", new[] { "UUID", "s2", "Param", "1" }), Child("Script", new[] { "UUID", "s1", "Param", "1" }))),
 			B(Template(Array.Empty<string>(), Child("Script", new[] { "UUID", "s1", "Param", "2" }))));
 
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 		Assert.Equal(new[] { "s1", "s2" }, result.Merged.Children.Select(x => x.Fields[0].Value));
 		Assert.Equal("2", result.Merged.Children[0].Fields[1].Value);
 	}

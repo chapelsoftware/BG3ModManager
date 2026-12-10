@@ -102,7 +102,10 @@ internal abstract class MergeRecordMerger
 		result.Fields = GetFieldResults(merges);
 		if (unmergeable == null)
 		{
-			result.Explanation = ExplainRecord(layers, result.Fields);
+			var singleChanges = GetSingleChanges(layers, result.Fields);
+			var last = layers.Count - 1;
+			result.CombinesChanges = result.Merged != null && (singleChanges.Count > 1 || (singleChanges.Count == 1 && singleChanges[0].Key != last));
+			result.Explanation = ExplainRecord(layers, result.Fields, singleChanges);
 		}
 		return result;
 	}
@@ -375,7 +378,55 @@ internal abstract class MergeRecordMerger
 		return merged;
 	}
 
-	private string ExplainRecord(List<MergeRecordLayer> layers, List<MergeFieldResult> fields)
+	/// <summary>
+	/// The fields only one mod changes, taken from that mod, grouped by the mod's position in load order (in that order).
+	/// </summary>
+	private static List<KeyValuePair<int, List<string>>> GetSingleChanges(List<MergeRecordLayer> layers, List<MergeFieldResult> fields)
+	{
+		var changes = new List<KeyValuePair<int, List<string>>>();
+		for (var i = 0; i < layers.Count; i++)
+		{
+			var modUUID = layers[i].ModUUID;
+			var names = fields.Where(x => x.Status == MergeStatus.Unchanged && !String.IsNullOrEmpty(x.ChosenModUUID) && x.ChosenModUUID == modUUID).Select(x => x.Name).ToList();
+			if (names.Count > 0)
+			{
+				changes.Add(new KeyValuePair<int, List<string>>(i, names));
+			}
+		}
+		return changes;
+	}
+
+	/// <summary>
+	/// The explanation for a record where no field is changed by more than one mod: which mod changes what, and whether the merge
+	/// keeps anything load order alone would lose.
+	/// </summary>
+	private static string ExplainSingleChanges(List<MergeRecordLayer> layers, List<KeyValuePair<int, List<string>>> singleChanges)
+	{
+		if (singleChanges.Count == 0)
+		{
+			return " No field is changed by more than one mod, so all their changes are kept.";
+		}
+
+		var last = layers.Count - 1;
+		if (singleChanges.Count == 1)
+		{
+			var only = singleChanges[0];
+			var onlyName = MergeExplanations.GetModName(layers[only.Key]);
+			var fields = MergeExplanations.ListItems(only.Value);
+			if (only.Key == last)
+			{
+				return $" Only {onlyName}, loaded last, changes anything ({fields}), so the merged version is the same as load order gives.";
+			}
+			return $" Only {onlyName} changes anything ({fields}). The merged version keeps those changes, where load order alone would use "
+				+ $"{MergeExplanations.GetModName(layers[last])}'s version.";
+		}
+
+		var parts = singleChanges.Select(x => $"{MergeExplanations.GetModName(layers[x.Key])} changes {MergeExplanations.ListItems(x.Value)}");
+		var kept = singleChanges.Count == 2 ? "both sets of changes" : "all their changes";
+		return $" {String.Join("; ", parts)}. The merged version keeps {kept}.";
+	}
+
+	private string ExplainRecord(List<MergeRecordLayer> layers, List<MergeFieldResult> fields, List<KeyValuePair<int, List<string>>> singleChanges)
 	{
 		var names = layers.Select(MergeExplanations.GetModName).ToList();
 		var verb = names.Count == 1 ? "changes" : names.Count == 2 ? "both change" : "all change";
@@ -405,7 +456,7 @@ internal abstract class MergeRecordMerger
 		}
 		if (!any)
 		{
-			text += " No field is changed by more than one mod, so all their changes are kept.";
+			text += ExplainSingleChanges(layers, singleChanges);
 		}
 		return text;
 	}

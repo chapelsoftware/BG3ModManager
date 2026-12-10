@@ -16,12 +16,50 @@ public class MergeStatsEntryTests
 		var baseRecord = Sword("Damage", "1d6", "Weight", "1");
 		var result = Merge(baseRecord, A(Sword("Damage", "2d6", "Weight", "1")), B(Sword("Damage", "1d6", "Weight", "3")));
 
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 		Assert.Equal("2d6", result.Merged.GetValue("Damage"));
 		Assert.Equal("3", result.Merged.GetValue("Weight"));
 		Assert.Equal(MergeTestRecords.ModA, result.GetField("Damage").ChosenModUUID);
 		Assert.Equal("Only Mod A changes Damage, from 1d6 to 2d6.", result.GetField("Damage").Explanation);
-		Assert.StartsWith("Mod A and Mod B both change the stats entry WPN_Test_Sword.", result.Explanation);
+		Assert.Equal("Mod A and Mod B both change the stats entry WPN_Test_Sword. Mod A changes Damage; Mod B changes Weight. The merged version keeps both sets of changes.", result.Explanation);
+		Assert.True(result.CombinesChanges);
+	}
+
+	[Fact]
+	public void OnlyTheEarlierModChanges_IsMergedToKeepIt()
+	{
+		// B's version is the one before the mods, so load order alone would lose A's change.
+		var baseRecord = Sword("Damage", "1d6", "Weight", "1");
+		var result = Merge(baseRecord, A(Sword("Damage", "2d6", "Weight", "1")), B(baseRecord.Clone()));
+
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
+		Assert.Equal(MergeStatus.Unchanged, result.GetField("Damage").Status);
+		Assert.Equal("2d6", result.Merged.GetValue("Damage"));
+		Assert.EndsWith(" Only Mod A changes anything (Damage). The merged version keeps those changes, where load order alone would use Mod B's version.", result.Explanation);
+	}
+
+	[Fact]
+	public void OnlyTheLastModChanges_StaysUnchanged()
+	{
+		var baseRecord = Sword("Damage", "1d6", "Weight", "1");
+		var result = Merge(baseRecord, A(baseRecord.Clone()), B(Sword("Damage", "1d6", "Weight", "3")));
+
+		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.False(result.CombinesChanges);
+		Assert.EndsWith(" Only Mod B, loaded last, changes anything (Weight), so the merged version is the same as load order gives.", result.Explanation);
+	}
+
+	[Fact]
+	public void ThreeModsChangingDifferentFields_KeepAllTheirChanges()
+	{
+		var baseRecord = Sword("Damage", "1d6", "Weight", "1", "Value", "10");
+		var result = Merge(baseRecord,
+			A(Sword("Damage", "2d6", "Weight", "1", "Value", "10")),
+			B(Sword("Damage", "1d6", "Weight", "3", "Value", "10")),
+			C(Sword("Damage", "1d6", "Weight", "1", "Value", "20")));
+
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
+		Assert.EndsWith(" Mod A changes Damage; Mod B changes Weight; Mod C changes Value. The merged version keeps all their changes.", result.Explanation);
 	}
 
 	[Fact]

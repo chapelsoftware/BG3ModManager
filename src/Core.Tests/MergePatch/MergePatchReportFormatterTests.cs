@@ -74,6 +74,30 @@ public class MergePatchReportFormatterTests
 	}
 
 	[Fact]
+	public void StatusCounts_RecordCombiningSingleChangesCountsAsMerged()
+	{
+		var engine = new MergeEngine();
+		var baseRecord = Merging.MergeTestRecords.Stats("WPN_Sword", "Weapon", "", "Damage", "1d6", "Weight", "1");
+		var combined = engine.Merge(baseRecord, new[]
+		{
+			Merging.MergeTestRecords.A(Merging.MergeTestRecords.Stats("WPN_Sword", "Weapon", "", "Damage", "2d6", "Weight", "1")),
+			Merging.MergeTestRecords.B(Merging.MergeTestRecords.Stats("WPN_Sword", "Weapon", "", "Damage", "1d6", "Weight", "3"))
+		});
+		var lastOnly = engine.Merge(baseRecord, new[]
+		{
+			Merging.MergeTestRecords.A(baseRecord.Clone()),
+			Merging.MergeTestRecords.B(Merging.MergeTestRecords.Stats("WPN_Sword", "Weapon", "", "Damage", "1d6", "Weight", "3"))
+		});
+
+		var counts = MergePatchReportFormatter.GetStatusCounts(new[] { combined, lastOnly });
+
+		Assert.Equal(1, counts[MergeStatus.AutoMerged]);
+		Assert.Equal(1, counts[MergeStatus.Unchanged]);
+		Assert.Equal("1 merged", MergePatchReportFormatter.GetStatusSummary(new[] { combined, lastOnly }));
+		Assert.Contains("[Merged] ", MergePatchReportFormatter.GetReportText(new[] { combined }, x => x));
+	}
+
+	[Fact]
 	public void JoinNames()
 	{
 		Assert.Equal("A", MergePatchReportFormatter.JoinNames(new[] { "A" }));

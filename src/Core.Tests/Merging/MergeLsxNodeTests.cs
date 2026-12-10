@@ -86,7 +86,7 @@ public class MergeLsxNodeTests
 			Node(MergeRecordKind.ActionResource, "res-ki", "ActionResourceDefinition", new[] { "MaxLevel", maxLevel, "Name", "KiPoint", "ReplenishType", replenish, "UUID", "res-ki" });
 
 		var result = Merge(Resource("0", "ShortRest"), A(Resource("5", "ShortRest")), B(Resource("0", "Turn")));
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 		Assert.Equal("5", result.Merged.GetValue("MaxLevel"));
 		Assert.Equal("Turn", result.Merged.GetValue("ReplenishType"));
 	}
@@ -124,6 +124,6 @@ public class MergeLsxNodeTests
 		Assert.Equal(MergeRecordKind.ItemCombo, result.Kind);
 		Assert.Equal("B", result.Merged.GetValue("Object 1"));
 		Assert.Equal("Consume", result.Merged.GetValue("Transform 1"));
-		Assert.Equal(MergeStatus.Unchanged, result.Status);
+		Assert.Equal(MergeStatus.AutoMerged, result.Status);
 	}
 }
