@@ -1,54 +1,28 @@
 ﻿namespace DivinityModManager.Models.Merging;
 
 /// <summary>
-/// One mod in the effective load order, as the staleness check sees it.
+/// The fingerprint of one input to the merge patch (a mod pak or the base game), stored in the patch manifest.
 /// </summary>
 public class MergePatchInput
 {
-	public string UUID { get; set; }
-	public string Name { get; set; }
-	public string Folder { get; set; }
-	public ulong Version { get; set; }
+	/// <summary>
+	/// The mod UUID, or MergeRecordLayer.BaseGameUUID for the base game.
+	/// </summary>
+	public string ModUUID { get; set; }
+	public string ModName { get; set; }
+	public long Version64 { get; set; }
 
 	/// <summary>
-	/// The pak's path, or empty for mods without a pak (editor projects).
+	/// An opaque value that changes when the input changes, e.g. a hash of the pak's size, time and contents.
 	/// </summary>
-	public string PakPath { get; set; }
+	public string Fingerprint { get; set; }
 
-	/// <summary>
-	/// The pak and any extra parts (Name_1.pak, ...). Only size and modified time are used for staleness.
-	/// </summary>
-	public List<MergeInputFingerprint> PakFingerprints { get; set; }
-
-	/// <summary>
-	/// True if the pak has files the merge reads (stats, lists, progressions, loca, ...).
-	/// </summary>
-	public bool HasMergeData { get; set; }
-
-	public MergePatchManifestMod ToManifestMod(bool contributes)
-	{
-		var pak = PakFingerprints.FirstOrDefault();
-		return new MergePatchManifestMod
-		{
-			UUID = UUID,
-			Name = Name,
-			Folder = Folder,
-			Version = Version,
-			PakFileName = String.IsNullOrEmpty(PakPath) ? "" : Path.GetFileName(PakPath),
-			PakSize = pak?.Size ?? 0,
-			PakHash = pak?.Hash ?? "",
-			Contributes = contributes
-		};
-	}
-
-	public override string ToString() => $"[MergePatchInput] Name({Name}) UUID({UUID}) Version({Version}) HasMergeData({HasMergeData})";
+	public override string ToString() => $"[MergePatchInput] ModName({ModName}) ModUUID({ModUUID}) Fingerprint({Fingerprint})";
 
 	public MergePatchInput()
 	{
-		UUID = "";
-		Name = "";
-		Folder = "";
-		PakPath = "";
-		PakFingerprints = new List<MergeInputFingerprint>();
+		ModUUID = "";
+		ModName = "";
+		Fingerprint = "";
 	}
 }

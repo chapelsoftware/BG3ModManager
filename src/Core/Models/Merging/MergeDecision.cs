@@ -23,15 +23,9 @@ public class MergeDecision
 	public string ContenderFingerprint { get; set; }
 
 	/// <summary>
-	/// Each competing mod's value when the choice was made, by mod UUID, so the UI can say which mod changed the field since.
+	/// The competing values when the choice was made, by mod UUID, so the UI can say which mod changed since.
 	/// </summary>
 	public List<KeyValuePair<string, string>> ModValues { get; set; }
-
-	/// <summary>
-	/// True if the value came from "Use the later mod for all the rest" rather than a choice for this field.
-	/// The merge engine reports such fields as MergeStatus.DefaultedToLaterMod, so they stay flagged.
-	/// </summary>
-	public bool IsDefaulted { get; set; }
 
 	public DateTimeOffset DecidedAt { get; set; }
 

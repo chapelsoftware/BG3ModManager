@@ -19,11 +19,6 @@ public static class MergePakFileReader
 	private static readonly string[] _binaryResourceExtensions = [".lsf", ".lsfx", ".lsbc", ".lsbs", ".lsb"];
 
 	/// <summary>
-	/// The folders under Public/&lt;Folder&gt;/ whose files the merge patch reads.
-	/// </summary>
-	public static readonly string[] MergeDataFolders = ["Progressions", "Lists", "ClassDescriptions", "Feats", "ActionResourceDefinitions"];
-
-	/// <summary>
 	/// Uses / as the separator and drops any leading separator, as paths are stored in paks.
 	/// </summary>
 	public static string NormalizePath(string path)
@@ -36,8 +31,7 @@ public static class MergePakFileReader
 	}
 
 	/// <summary>
-	/// True for the files the merge patch reads: Public/*/Stats/Generated/Data/*.txt, the .lsx/.lsf files in the MergeDataFolders,
-	/// and the .loca files of the given language.
+	/// True for the files the merge patch reads (see MergeRecordExtractor.GetKind), limited to the given language for localization files.
 	/// </summary>
 	public static bool IsMergeDataPath(string path, string language = "English")
 	{
@@ -45,21 +39,9 @@ public static class MergePakFileReader
 		var parts = path.Split('/');
 		if (parts.Length >= 3 && parts[0].Equals("Localization", SCOMP))
 		{
-			return parts[1].Equals(language, SCOMP) && path.EndsWith(".loca", SCOMP);
+			return parts[1].Equals(language, SCOMP) && MergeRecordExtractor.IsRelevantPath(path);
 		}
-		if (parts.Length < 4 || !parts[0].Equals("Public", SCOMP))
-		{
-			return false;
-		}
-		if (parts.Length == 6 && parts[2].Equals("Stats", SCOMP) && parts[3].Equals("Generated", SCOMP) && parts[4].Equals("Data", SCOMP))
-		{
-			return path.EndsWith(".txt", SCOMP);
-		}
-		if (MergeDataFolders.Any(x => x.Equals(parts[2], SCOMP)))
-		{
-			return path.EndsWith(".lsx", SCOMP) || path.EndsWith(".lsf", SCOMP);
-		}
-		return false;
+		return MergeRecordExtractor.IsRelevantPath(path);
 	}
 
 	/// <summary>

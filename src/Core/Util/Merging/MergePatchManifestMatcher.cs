@@ -4,31 +4,31 @@ namespace DivinityModManager.Util.Merging;
 
 /// <summary>
 /// Compares the mods a merge patch was built from with a local load order, e.g. when importing a patch another player exported.
+/// The base game input is left out: its fingerprint depends on file times, which differ between machines.
 /// </summary>
 public static class MergePatchManifestMatcher
 {
 	/// <param name="manifest">The patch's manifest.</param>
 	/// <param name="localOrder">The local effective load order without the patch.</param>
-	/// <param name="contributorsOnly">Only compare the mods the patch has records from. Other mods don't change the patch's content,
-	/// but the game still wants every player to have the same mods.</param>
-	public static MergePatchManifestComparison Compare(MergePatchManifest manifest, IReadOnlyList<MergePatchManifestMod> localOrder, bool contributorsOnly = false)
+	public static MergePatchManifestComparison Compare(MergePatchManifest manifest, IReadOnlyList<MergePatchInput> localOrder)
 	{
 		var result = new MergePatchManifestComparison();
-		var expected = (contributorsOnly ? manifest.ContributingMods : manifest.Mods).ToList();
-		var localByUUID = new Dictionary<string, MergePatchManifestMod>(StringComparer.OrdinalIgnoreCase);
-		foreach (var mod in localOrder)
+		var expected = manifest.Inputs.Where(x => x != null && x.ModUUID != MergeRecordLayer.BaseGameUUID).ToList();
+		var local = localOrder.Where(x => x.ModUUID != MergeRecordLayer.BaseGameUUID).ToList();
+		var localByUUID = new Dictionary<string, MergePatchInput>(StringComparer.OrdinalIgnoreCase);
+		foreach (var mod in local)
 		{
-			localByUUID.TryAdd(mod.UUID, mod);
+			localByUUID.TryAdd(mod.ModUUID, mod);
 		}
-		var expectedUUIDs = new HashSet<string>(expected.Select(x => x.UUID), StringComparer.OrdinalIgnoreCase);
+		var expectedUUIDs = new HashSet<string>(expected.Select(x => x.ModUUID), StringComparer.OrdinalIgnoreCase);
 
 		foreach (var mod in expected)
 		{
-			if (localByUUID.TryGetValue(mod.UUID, out var local))
+			if (localByUUID.TryGetValue(mod.ModUUID, out var localMod))
 			{
-				if (local.Version != mod.Version)
+				if (localMod.Version64 != mod.Version64)
 				{
-					result.VersionMismatches.Add(new MergePatchVersionMismatch { Expected = mod, Local = local });
+					result.VersionMismatches.Add(new MergePatchVersionMismatch { Expected = mod, Local = localMod });
 				}
 			}
 			else
@@ -37,13 +37,10 @@ public static class MergePatchManifestMatcher
 			}
 		}
 
-		if (!contributorsOnly)
-		{
-			result.Extra.AddRange(localOrder.Where(x => !expectedUUIDs.Contains(x.UUID)));
-		}
+		result.Extra.AddRange(local.Where(x => !expectedUUIDs.Contains(x.ModUUID)));
 
-		var expectedCommon = expected.Where(x => localByUUID.ContainsKey(x.UUID)).Select(x => x.UUID).ToList();
-		var localCommon = localOrder.Where(x => expectedUUIDs.Contains(x.UUID)).Select(x => x.UUID).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+		var expectedCommon = expected.Where(x => localByUUID.ContainsKey(x.ModUUID)).Select(x => x.ModUUID).ToList();
+		var localCommon = local.Where(x => expectedUUIDs.Contains(x.ModUUID)).Select(x => x.ModUUID).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		result.OrderDiffers = !expectedCommon.SequenceEqual(localCommon, StringComparer.OrdinalIgnoreCase);
 
 		return result;
@@ -57,28 +54,20 @@ public static class MergePatchManifestMatcher
 		var lines = new List<string>();
 		foreach (var mod in comparison.Missing)
 		{
-			lines.Add($"Missing: {mod.Name}");
+			lines.Add($"Missing: {mod.ModName}");
 		}
 		foreach (var mismatch in comparison.VersionMismatches)
 		{
-			lines.Add($"Different version: {mismatch.Expected.Name} (patch built with {FormatVersion(mismatch.Expected.Version)}, you have {FormatVersion(mismatch.Local.Version)})");
+			lines.Add($"Different version: {mismatch.Expected.ModName} (patch built with {MergePatchLayout.FormatVersion(mismatch.Expected.Version64)}, you have {MergePatchLayout.FormatVersion(mismatch.Local.Version64)})");
 		}
 		foreach (var mod in comparison.Extra)
 		{
-			lines.Add($"Not in the patch's load order: {mod.Name}");
+			lines.Add($"Not in the patch's load order: {mod.ModName}");
 		}
 		if (comparison.OrderDiffers)
 		{
 			lines.Add("The mods are in a different order.");
 		}
 		return lines;
-	}
-
-	/// <summary>
-	/// Formats a Version64 as major.minor.revision.build.
-	/// </summary>
-	public static string FormatVersion(ulong version)
-	{
-		return $"{version >> 55}.{(version >> 47) & 0xFF}.{(version >> 31) & 0xFFFF}.{version & 0x7FFFFFFFUL}";
 	}
 }

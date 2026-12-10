@@ -7,14 +7,14 @@ namespace DivinityModManager.Tests.MergePatch;
 
 public class MergePatchManifestMatcherTests
 {
-	private static MergePatchManifestMod Mod(string name, ulong version = 1, bool contributes = true)
+	private static MergePatchInput Mod(string name, long version = 1)
 	{
-		return new MergePatchManifestMod { UUID = name + "-uuid", Name = name, Version = version, Contributes = contributes };
+		return new MergePatchInput { ModUUID = name + "-uuid", ModName = name, Version64 = version };
 	}
 
-	private static MergePatchManifest Manifest(params MergePatchManifestMod[] mods)
+	private static MergePatchManifest Manifest(params MergePatchInput[] mods)
 	{
-		return new MergePatchManifest { Mods = mods.ToList() };
+		return new MergePatchManifest { Inputs = mods.ToList() };
 	}
 
 	[Fact]
@@ -30,11 +30,11 @@ public class MergePatchManifestMatcherTests
 	{
 		var result = MergePatchManifestMatcher.Compare(Manifest(Mod("A"), Mod("B"), Mod("C", 5)), new[] { Mod("A"), Mod("C", 6), Mod("D") });
 		Assert.False(result.IsMatch);
-		Assert.Equal("B", Assert.Single(result.Missing).Name);
-		Assert.Equal("D", Assert.Single(result.Extra).Name);
+		Assert.Equal("B", Assert.Single(result.Missing).ModName);
+		Assert.Equal("D", Assert.Single(result.Extra).ModName);
 		var mismatch = Assert.Single(result.VersionMismatches);
-		Assert.Equal(5ul, mismatch.Expected.Version);
-		Assert.Equal(6ul, mismatch.Local.Version);
+		Assert.Equal(5L, mismatch.Expected.Version64);
+		Assert.Equal(6L, mismatch.Local.Version64);
 		Assert.False(result.OrderDiffers);
 		Assert.Equal(3, MergePatchManifestMatcher.GetSummaryLines(result).Count);
 	}
@@ -48,19 +48,20 @@ public class MergePatchManifestMatcherTests
 	}
 
 	[Fact]
-	public void ContributorsOnly_IgnoresOtherMods()
+	public void BaseGameInputIgnored()
 	{
-		var manifest = Manifest(Mod("A"), Mod("X", contributes: false), Mod("B"));
-		var result = MergePatchManifestMatcher.Compare(manifest, new[] { Mod("A"), Mod("B"), Mod("Y") }, true);
-		Assert.True(result.IsMatch);
-		Assert.False(MergePatchManifestMatcher.Compare(manifest, new[] { Mod("A"), Mod("B"), Mod("Y") }).IsMatch);
+		var baseGame = new MergePatchInput { ModUUID = MergeRecordLayer.BaseGameUUID, ModName = "Base Game", Fingerprint = "x" };
+		Assert.True(MergePatchManifestMatcher.Compare(Manifest(baseGame, Mod("A")), new[] { Mod("A") }).IsMatch);
 	}
 
 	[Fact]
 	public void FormatVersion()
 	{
-		Assert.Equal("1.0.0.0", MergePatchManifestMatcher.FormatVersion(MergePatchIdentity.InitialVersion));
-		Assert.Equal("1.0.0.1", MergePatchManifestMatcher.FormatVersion(MergePatchIdentity.GetNextVersion(MergePatchIdentity.InitialVersion)));
-		Assert.Equal(MergePatchIdentity.InitialVersion, MergePatchIdentity.GetNextVersion(0));
+		Assert.Equal("1.0.0.0", MergePatchLayout.FormatVersion(MergePatchLayout.InitialVersion));
+		Assert.Equal("1.0.0.1", MergePatchLayout.FormatVersion(MergePatchLayout.GetNextVersion(MergePatchLayout.InitialVersion)));
+		Assert.Equal(MergePatchLayout.InitialVersion, MergePatchLayout.GetNextVersion(0));
+		Assert.Equal("BG3MM_MergedPatch_1234abcd", MergePatchLayout.GetFolder("1234abcd-0000-1111-2222-333344445555"));
+		Assert.True(MergePatchLayout.IsManifestPath("Mods/BG3MM_MergedPatch_1234abcd/BG3MM_MergePatch.json"));
+		Assert.False(MergePatchLayout.IsManifestPath("Mods/A/B/BG3MM_MergePatch.json"));
 	}
 }

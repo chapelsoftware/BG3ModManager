@@ -31,12 +31,32 @@ public static class MergePatchFingerprint
 		sb.Append('\n');
 	}
 
+	private static void AppendPaks(StringBuilder sb, IEnumerable<MergeInputFingerprint> paks)
+	{
+		foreach (var pak in paks)
+		{
+			AppendValue(sb, Path.GetFileName(pak.FilePath ?? ""));
+			AppendValue(sb, pak.Size.ToString());
+			AppendValue(sb, pak.LastWriteTimeUtc.Ticks.ToString());
+		}
+	}
+
+	/// <summary>
+	/// The fingerprint of a mod's pak files (file name, size and modified time), for the manifest's per-input Fingerprint.
+	/// </summary>
+	public static string GetPakFingerprint(IEnumerable<MergeInputFingerprint> paks)
+	{
+		var sb = new StringBuilder();
+		AppendPaks(sb, paks);
+		return Hash(sb);
+	}
+
 	/// <summary>
 	/// The fingerprint of everything a patch is built from: the effective load order (UUID, version, and each pak's file name,
 	/// size and modified time, in order), the base game fingerprint, the merge rules version, the saved decisions and the generator version.
 	/// Pak hashes are left out so this stays cheap enough to recompute on every load order change.
 	/// </summary>
-	public static string GetInputFingerprint(IEnumerable<MergePatchInput> order, string baseGameFingerprint, string rulesVersion, string decisionsFingerprint, string generatorVersion)
+	public static string GetInputFingerprint(IEnumerable<MergePatchSourceMod> order, string baseGameFingerprint, string rulesVersion, string decisionsFingerprint, string generatorVersion)
 	{
 		var sb = new StringBuilder();
 		AppendValue(sb, "BG3MM_MergePatch:1");
@@ -47,13 +67,8 @@ public static class MergePatchFingerprint
 		foreach (var mod in order)
 		{
 			AppendValue(sb, mod.UUID);
-			AppendValue(sb, mod.Version.ToString());
-			foreach (var pak in mod.PakFingerprints)
-			{
-				AppendValue(sb, Path.GetFileName(pak.FilePath ?? ""));
-				AppendValue(sb, pak.Size.ToString());
-				AppendValue(sb, pak.LastWriteTimeUtc.Ticks.ToString());
-			}
+			AppendValue(sb, mod.Version64.ToString());
+			AppendPaks(sb, mod.PakFingerprints);
 			AppendValue(sb, "|");
 		}
 		return Hash(sb);
@@ -72,43 +87,29 @@ public static class MergePatchFingerprint
 			AppendValue(sb, decision.ChosenModUUID);
 			AppendValue(sb, decision.CustomValue);
 			AppendValue(sb, decision.ContenderFingerprint);
-			AppendValue(sb, decision.IsDefaulted ? "1" : "0");
 		}
 		return Hash(sb);
 	}
 
 	/// <summary>
-	/// The fingerprint of the patch's files (path -> text), independent of the order they're listed in.
+	/// The fingerprint of the patch's content: its files (path -> text) except the given ones (meta.lsx, the manifest and
+	/// build info, which carry the version), plus its dependencies. Independent of the order the files are listed in.
 	/// </summary>
-	public static string GetContentHash(IReadOnlyDictionary<string, string> files)
+	public static string GetContentHash(IReadOnlyDictionary<string, string> files, IEnumerable<string> excludedPaths, IEnumerable<MergePatchDependency> dependencies)
 	{
+		var excluded = new HashSet<string>(excludedPaths, StringComparer.OrdinalIgnoreCase);
 		var sb = new StringBuilder();
-		foreach (var kvp in files.OrderBy(x => x.Key, StringComparer.Ordinal))
+		foreach (var kvp in files.Where(x => !excluded.Contains(x.Key)).OrderBy(x => x.Key, StringComparer.Ordinal))
 		{
 			AppendValue(sb, kvp.Key);
 			AppendValue(sb, kvp.Value);
 		}
-		return Hash(sb);
-	}
-
-	/// <summary>
-	/// The fingerprint of the values competing for a field (base value plus each mod's value, in order),
-	/// stored with a decision so the decision is asked again if a mod update changes any of them.
-	/// </summary>
-	public static string GetContenderFingerprint(string baseValue, IEnumerable<KeyValuePair<string, string>> modValues)
-	{
-		var sb = new StringBuilder();
-		AppendValue(sb, baseValue);
-		foreach (var kvp in modValues)
+		AppendValue(sb, "Dependencies");
+		foreach (var dependency in dependencies)
 		{
-			AppendValue(sb, kvp.Key);
-			AppendValue(sb, kvp.Value);
+			AppendValue(sb, dependency.UUID);
+			AppendValue(sb, dependency.Version64.ToString());
 		}
 		return Hash(sb);
-	}
-
-	public static string GetContenderFingerprint(MergeFieldResult field)
-	{
-		return GetContenderFingerprint(field.BaseValue, field.ModValues);
 	}
 }

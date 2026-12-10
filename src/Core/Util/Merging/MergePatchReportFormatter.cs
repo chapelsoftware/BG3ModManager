@@ -180,32 +180,6 @@ public static class MergePatchReportFormatter
 	}
 
 	/// <summary>
-	/// The earlier choice and which mods changed the field since, e.g. "Previously chose Mod A; Mod B changed this field."
-	/// </summary>
-	public static string GetPreviousDecisionText(MergeDecision previous, MergeFieldResult field, Func<string, string> getModName)
-	{
-		string choice;
-		if (String.IsNullOrEmpty(previous.ChosenModUUID))
-		{
-			choice = $"the custom value \"{FormatValue(previous.CustomValue)}\"";
-		}
-		else
-		{
-			choice = getModName(previous.ChosenModUUID);
-			if (previous.IsDefaulted)
-			{
-				choice += " (later mod)";
-			}
-		}
-		var changed = MergeClashResolver.GetChangedModUUIDs(previous, field).Select(getModName).ToList();
-		if (changed.Count == 0)
-		{
-			return $"Previously chose {choice}; the values changed since.";
-		}
-		return $"Previously chose {choice}; {JoinNames(changed)} changed this field.";
-	}
-
-	/// <summary>
 	/// "A", "A and B", or "A, B and C".
 	/// </summary>
 	public static string JoinNames(IReadOnlyList<string> names)

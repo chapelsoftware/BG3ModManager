@@ -5,10 +5,10 @@
 /// </summary>
 public class MergePatchVersionMismatch
 {
-	public MergePatchManifestMod Expected { get; set; }
-	public MergePatchManifestMod Local { get; set; }
+	public MergePatchInput Expected { get; set; }
+	public MergePatchInput Local { get; set; }
 
-	public override string ToString() => $"[MergePatchVersionMismatch] Name({Expected?.Name}) Expected({Expected?.Version}) Local({Local?.Version})";
+	public override string ToString() => $"[MergePatchVersionMismatch] ModName({Expected?.ModName}) Expected({Expected?.Version64}) Local({Local?.Version64})";
 }
 
 /// <summary>
@@ -19,12 +19,12 @@ public class MergePatchManifestComparison
 	/// <summary>
 	/// Mods the patch was built with that aren't in the local load order.
 	/// </summary>
-	public List<MergePatchManifestMod> Missing { get; set; }
+	public List<MergePatchInput> Missing { get; set; }
 
 	/// <summary>
 	/// Mods in the local load order that the patch wasn't built with.
 	/// </summary>
-	public List<MergePatchManifestMod> Extra { get; set; }
+	public List<MergePatchInput> Extra { get; set; }
 
 	public List<MergePatchVersionMismatch> VersionMismatches { get; set; }
 
@@ -39,8 +39,8 @@ public class MergePatchManifestComparison
 
 	public MergePatchManifestComparison()
 	{
-		Missing = new List<MergePatchManifestMod>();
-		Extra = new List<MergePatchManifestMod>();
+		Missing = new List<MergePatchInput>();
+		Extra = new List<MergePatchInput>();
 		VersionMismatches = new List<MergePatchVersionMismatch>();
 	}
 }

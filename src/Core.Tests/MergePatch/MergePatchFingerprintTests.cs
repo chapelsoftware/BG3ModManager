@@ -7,13 +7,13 @@ namespace DivinityModManager.Tests.MergePatch;
 
 public class MergePatchFingerprintTests
 {
-	private static MergePatchInput Input(string uuid, ulong version = 1, long size = 100, long ticks = 1000)
+	private static MergePatchSourceMod Input(string uuid, long version = 1, long size = 100, long ticks = 1000)
 	{
-		return new MergePatchInput
+		return new MergePatchSourceMod
 		{
 			UUID = uuid,
 			Name = uuid,
-			Version = version,
+			Version64 = version,
 			PakPath = $"C:/Mods/{uuid}.pak",
 			PakFingerprints = new List<MergeInputFingerprint>
 			{
@@ -22,7 +22,7 @@ public class MergePatchFingerprintTests
 		};
 	}
 
-	private static string Fingerprint(IEnumerable<MergePatchInput> order, string baseGame = "base", string rules = "1", string decisions = "d")
+	private static string Fingerprint(IEnumerable<MergePatchSourceMod> order, string baseGame = "base", string rules = "1", string decisions = "d")
 	{
 		return MergePatchFingerprint.GetInputFingerprint(order, baseGame, rules, decisions, "1.0");
 	}
@@ -70,21 +70,24 @@ public class MergePatchFingerprintTests
 	}
 
 	[Fact]
-	public void ContentHash_IgnoresOrder()
+	public void ContentHash_IgnoresOrderAndExcludedFiles()
 	{
-		var a = new Dictionary<string, string> { { "a.txt", "1" }, { "b.txt", "2" } };
-		var b = new Dictionary<string, string> { { "b.txt", "2" }, { "a.txt", "1" } };
-		var c = new Dictionary<string, string> { { "a.txt", "1" }, { "b.txt", "3" } };
-		Assert.Equal(MergePatchFingerprint.GetContentHash(a), MergePatchFingerprint.GetContentHash(b));
-		Assert.NotEqual(MergePatchFingerprint.GetContentHash(a), MergePatchFingerprint.GetContentHash(c));
+		var deps = new[] { new MergePatchDependency { UUID = "m1", Version64 = 1 } };
+		var a = new Dictionary<string, string> { { "a.txt", "1" }, { "b.txt", "2" }, { "meta.lsx", "v1" } };
+		var b = new Dictionary<string, string> { { "b.txt", "2" }, { "a.txt", "1" }, { "meta.lsx", "v2" } };
+		var c = new Dictionary<string, string> { { "a.txt", "1" }, { "b.txt", "3" }, { "meta.lsx", "v1" } };
+		var excluded = new[] { "meta.lsx" };
+		Assert.Equal(MergePatchFingerprint.GetContentHash(a, excluded, deps), MergePatchFingerprint.GetContentHash(b, excluded, deps));
+		Assert.NotEqual(MergePatchFingerprint.GetContentHash(a, excluded, deps), MergePatchFingerprint.GetContentHash(c, excluded, deps));
+		var newDeps = new[] { new MergePatchDependency { UUID = "m1", Version64 = 2 } };
+		Assert.NotEqual(MergePatchFingerprint.GetContentHash(a, excluded, deps), MergePatchFingerprint.GetContentHash(a, excluded, newDeps));
 	}
 
 	[Fact]
-	public void ContenderFingerprint_DistinguishesNullAndEmpty()
+	public void PakFingerprint_ChangesWithSize()
 	{
-		var values = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("m1", "") };
-		var nullValues = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("m1", null) };
-		Assert.NotEqual(MergePatchFingerprint.GetContenderFingerprint("x", values), MergePatchFingerprint.GetContenderFingerprint("x", nullValues));
-		Assert.NotEqual(MergePatchFingerprint.GetContenderFingerprint(null, values), MergePatchFingerprint.GetContenderFingerprint("", values));
+		var a = Input("A").PakFingerprints;
+		var b = Input("A", size: 5).PakFingerprints;
+		Assert.NotEqual(MergePatchFingerprint.GetPakFingerprint(a), MergePatchFingerprint.GetPakFingerprint(b));
 	}
 }

@@ -7,111 +7,91 @@ namespace DivinityModManager.Tests.MergePatch;
 
 public class MergeClashResolverTests
 {
-	private static MergeFieldResult Field(string name, MergeStatus status, string baseValue, params (string Mod, string Value)[] values)
-	{
-		return new MergeFieldResult
-		{
-			Name = name,
-			Status = status,
-			BaseValue = baseValue,
-			ModValues = values.Select(x => new KeyValuePair<string, string>(x.Mod, x.Value)).ToList()
-		};
-	}
+	private const string ModA = "mod-a";
+	private const string ModB = "mod-b";
 
-	private static MergeRecordResult Record(string key, params MergeFieldResult[] fields)
+	private static MergeRecord Sword(string damage, string weight)
 	{
-		return new MergeRecordResult
+		return new MergeRecord
 		{
 			Kind = MergeRecordKind.StatsEntry,
-			Key = key,
-			Base = new MergeRecord { Kind = MergeRecordKind.StatsEntry, Key = key, Type = "SpellData" },
-			Fields = fields.ToList()
+			Key = "WPN_Test_Sword",
+			Type = "Weapon",
+			Fields = new List<MergeField>
+			{
+				new MergeField { Name = "Damage", Value = damage },
+				new MergeField { Name = "Weight", Value = weight }
+			}
 		};
 	}
 
-	[Fact]
-	public void GetClashes_OnlyNeedsDecision()
+	private static List<MergeRecordResult> Merge(MergeEngine engine, MergeDecisionStore store)
 	{
-		var record = Record("Shout_Rage",
-			Field("Cooldown", MergeStatus.NeedsDecision, "OncePerTurn", ("a", "OncePerRest"), ("b", "None")),
-			Field("Icon", MergeStatus.Unchanged, "x", ("a", "y")),
-			Field("SpellFlags", MergeStatus.AutoMerged, "A", ("a", "A;B"), ("b", "A;C")));
-		var clashes = MergeClashResolver.GetClashes(new[] { record });
-		var clash = Assert.Single(clashes);
-		Assert.Equal("StatsEntry:Shout_Rage", clash.RecordId);
-		Assert.Equal("Cooldown", clash.FieldName);
-		Assert.Null(clash.PreviousDecision);
+		var contested = new MergeContestedRecord
+		{
+			Base = Sword("1d6", "1"),
+			Contenders = new List<MergeRecordLayer>
+			{
+				new MergeRecordLayer { ModUUID = ModA, ModName = "Mod A", Record = Sword("2d6", "2") },
+				new MergeRecordLayer { ModUUID = ModB, ModName = "Mod B", Record = Sword("3d6", "3") }
+			}
+		};
+		return engine.Merge(new[] { contested }, store);
 	}
 
 	[Fact]
-	public void GetClashes_AttachesOutdatedDecision()
+	public void GetClashes_ListsEachUndecidedField()
 	{
-		var field = Field("Cooldown", MergeStatus.NeedsDecision, "OncePerTurn", ("a", "OncePerRest"), ("b", "None"));
-		var record = Record("Shout_Rage", field);
-		var oldField = Field("Cooldown", MergeStatus.NeedsDecision, "OncePerTurn", ("a", "OncePerRest"), ("b", "OncePerTurn"));
-		var store = new MergeDecisionSet();
-		store.SetDecision(MergeClashResolver.CreateDecision(record, oldField, "a", null, DateTimeOffset.UnixEpoch));
-
-		var clash = Assert.Single(MergeClashResolver.GetClashes(new[] { record }, store));
-		Assert.NotNull(clash.PreviousDecision);
-		Assert.Equal(new[] { "b" }, MergeClashResolver.GetChangedModUUIDs(clash.PreviousDecision, field));
-		var text = MergePatchReportFormatter.GetPreviousDecisionText(clash.PreviousDecision, field, x => x == "a" ? "Mod A" : "Mod B");
-		Assert.Equal("Previously chose Mod A; Mod B changed this field.", text);
+		var results = Merge(new MergeEngine(), new MergeDecisionStore());
+		var clashes = MergeClashResolver.GetClashes(results);
+		Assert.Equal(new[] { "Damage", "Weight" }, clashes.Select(x => x.FieldName).OrderBy(x => x));
+		Assert.All(clashes, x => Assert.Equal("StatsEntry:WPN_Test_Sword", x.RecordId));
+		var damage = clashes.First(x => x.FieldName == "Damage");
+		Assert.Equal("3d6", MergeClashResolver.GetModValue(damage.Field, ModB));
+		Assert.Null(MergeClashResolver.GetModValue(damage.Field, "other"));
+		Assert.Equal(ModB, MergeClashResolver.GetLaterModUUID(damage.Field));
 	}
 
 	[Fact]
-	public void CreateDecision_PickAndCustom()
+	public void ApplyResolution_ChoiceIsSavedAndLaterModFillsTheRest()
 	{
-		var field = Field("Cooldown", MergeStatus.NeedsDecision, "OncePerTurn", ("a", "OncePerRest"), ("b", "None"));
-		var record = Record("Shout_Rage", field);
+		var engine = new MergeEngine();
+		var store = new MergeDecisionStore();
+		var results = Merge(engine, store);
+		var clashes = MergeClashResolver.GetClashes(results);
+		var damage = clashes.First(x => x.FieldName == "Damage");
 
-		var pick = MergeClashResolver.CreateDecision(record, field, "b", "ignored", DateTimeOffset.UnixEpoch);
-		Assert.Equal("b", pick.ChosenModUUID);
-		Assert.Null(pick.CustomValue);
-		Assert.Equal(MergePatchFingerprint.GetContenderFingerprint(field), pick.ContenderFingerprint);
-		Assert.Equal(2, pick.ModValues.Count);
+		var resolution = new MergeClashResolution { Completed = true, UseLaterModForRest = true };
+		resolution.Choices.Add(new MergeClashChoice { Clash = damage, ChosenModUUID = ModA });
+		MergeClashResolver.ApplyResolution(engine, results, resolution, store);
 
-		var custom = MergeClashResolver.CreateDecision(record, field, "", "OncePerShortRest", DateTimeOffset.UnixEpoch);
-		Assert.Equal("", custom.ChosenModUUID);
-		Assert.Equal("OncePerShortRest", custom.CustomValue);
+		var record = Assert.Single(results);
+		Assert.Equal("2d6", record.Merged.GetValue("Damage"));
+		Assert.Equal(MergeStatus.UserResolved, record.Fields.First(x => x.Name == "Damage").Status);
+		Assert.Equal(MergeStatus.DefaultedToLaterMod, record.Fields.First(x => x.Name == "Weight").Status);
+		Assert.Equal("3", record.Merged.GetValue("Weight"));
+		Assert.Empty(MergeClashResolver.GetClashes(results));
 
-		MergeClashResolver.ApplyDecision(field, pick);
-		Assert.Equal("None", field.MergedValue);
-		Assert.Equal(MergeStatus.UserResolved, field.Status);
-
-		MergeClashResolver.ApplyDecision(field, custom);
-		Assert.Equal("OncePerShortRest", field.MergedValue);
-		Assert.Equal("", field.ChosenModUUID);
+		// Only the explicit choice is remembered
+		var decision = Assert.Single(store.Decisions);
+		Assert.Equal("Damage", decision.FieldName);
+		var rebuilt = Merge(engine, store);
+		Assert.Equal("Weight", Assert.Single(MergeClashResolver.GetClashes(rebuilt)).FieldName);
 	}
 
 	[Fact]
-	public void LaterModDecisions_AreFlagged()
+	public void ApplyResolution_CustomValue()
 	{
-		var f1 = Field("Cooldown", MergeStatus.NeedsDecision, "OncePerTurn", ("a", "OncePerRest"), ("b", "None"));
-		var f2 = Field("Damage", MergeStatus.NeedsDecision, "1d6", ("b", "1d8"), ("c", "1d10"));
-		var record = Record("Shout_Rage", f1, f2);
-		var decisions = MergeClashResolver.CreateLaterModDecisions(MergeClashResolver.GetClashes(new[] { record }), DateTimeOffset.UnixEpoch);
-		Assert.Equal(2, decisions.Count);
-		Assert.All(decisions, x => Assert.True(x.IsDefaulted));
-		Assert.Equal("b", decisions[0].ChosenModUUID);
-		Assert.Equal("c", decisions[1].ChosenModUUID);
+		var engine = new MergeEngine();
+		var store = new MergeDecisionStore();
+		var results = Merge(engine, store);
+		var damage = MergeClashResolver.GetClashes(results).First(x => x.FieldName == "Damage");
 
-		MergeClashResolver.ApplyDecision(f2, decisions[1]);
-		Assert.Equal(MergeStatus.DefaultedToLaterMod, f2.Status);
-		Assert.Equal("1d10", f2.MergedValue);
-	}
+		var resolution = new MergeClashResolution { Completed = false };
+		resolution.Choices.Add(new MergeClashChoice { Clash = damage, ChosenModUUID = "", CustomValue = "4d6" });
+		MergeClashResolver.ApplyResolution(engine, results, resolution, store);
 
-	[Fact]
-	public void DecisionSet_ReplacesAndSorts()
-	{
-		var set = new MergeDecisionSet();
-		set.SetDecision(new MergeDecision { RecordId = "B", FieldName = "x", ChosenModUUID = "1" });
-		set.SetDecision(new MergeDecision { RecordId = "A", FieldName = "y", ChosenModUUID = "1" });
-		set.SetDecision(new MergeDecision { RecordId = "B", FieldName = "x", ChosenModUUID = "2" });
-		Assert.Equal(2, set.Count);
-		Assert.Equal("2", set.GetDecision("B", "x").ChosenModUUID);
-		Assert.Equal(new[] { "A", "B" }, set.GetDecisions().Select(x => x.RecordId));
-		Assert.True(set.RemoveDecision("A", "y"));
-		Assert.Null(set.GetDecision("A", "y"));
+		Assert.Equal("4d6", results[0].Merged.GetValue("Damage"));
+		Assert.Equal("4d6", Assert.Single(store.Decisions).CustomValue);
 	}
 }

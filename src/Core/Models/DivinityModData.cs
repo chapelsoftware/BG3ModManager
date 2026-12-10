@@ -1,4 +1,4 @@
-﻿
+
 
 using DivinityModManager.Models.Github;
 using DivinityModManager.Models.NexusMods;

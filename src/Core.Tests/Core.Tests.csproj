@@ -18,6 +18,10 @@
 		<Compile Include="..\Core\Util\Merging\**\*.cs" Exclude="..\Core\Util\Merging\Pak\**" Link="Linked\Util\Merging\%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 	<ItemGroup>
+		<!-- The shipped merge rules, checked against MergeRulesLoader.CreateDefault. -->
+		<None Include="..\GUI\Resources\MergeRules.json" Link="Resources\MergeRules.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+	<ItemGroup>
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
 		<PackageReference Include="xunit" Version="2.9.2" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />

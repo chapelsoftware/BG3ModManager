@@ -3,30 +3,16 @@
 namespace DivinityModManager.Util.Merging;
 
 /// <summary>
-/// Turns the user's answers to unresolved clashes into saved decisions.
+/// Connects the step-through dialog to the merge engine: lists the clashes and applies the user's answers.
 /// </summary>
 public static class MergeClashResolver
 {
 	/// <summary>
-	/// The fields still needing a decision, in result order, with the user's earlier choice attached when the values changed since.
+	/// The fields still needing a decision, record by record.
 	/// </summary>
-	public static List<MergeClash> GetClashes(IEnumerable<MergeRecordResult> results, IMergeDecisionStore decisions = null)
+	public static List<MergeClash> GetClashes(IEnumerable<MergeRecordResult> results)
 	{
-		var clashes = new List<MergeClash>();
-		foreach (var record in results)
-		{
-			foreach (var field in record.Fields.Where(x => x.Status == MergeStatus.NeedsDecision))
-			{
-				var previous = decisions?.GetDecision(record.Id, field.Name);
-				if (previous != null && previous.ContenderFingerprint == MergePatchFingerprint.GetContenderFingerprint(field))
-				{
-					// Still valid, so it isn't "previous"; the engine should have applied it
-					previous = null;
-				}
-				clashes.Add(new MergeClash { Record = record, Field = field, PreviousDecision = previous });
-			}
-		}
-		return clashes;
+		return MergeEngine.GetPendingDecisions(results).Select(x => new MergeClash { Record = x.Key, Field = x.Value }).ToList();
 	}
 
 	/// <summary>
@@ -53,75 +39,22 @@ public static class MergeClashResolver
 	}
 
 	/// <summary>
-	/// A decision to use one mod's value, or a custom value when chosenModUUID is empty.
+	/// Records each choice in the decision store and merges its record again, then, if asked, lets the later mod win for the rest.
+	/// Returns the number of fields settled.
 	/// </summary>
-	public static MergeDecision CreateDecision(MergeRecordResult record, MergeFieldResult field, string chosenModUUID, string customValue, DateTimeOffset decidedAt)
+	public static int ApplyResolution(MergeEngine engine, IReadOnlyList<MergeRecordResult> results, MergeClashResolution resolution, MergeDecisionStore decisions)
 	{
-		var isCustom = String.IsNullOrEmpty(chosenModUUID);
-		return new MergeDecision
+		var count = 0;
+		foreach (var choice in resolution.Choices.Where(x => x.Clash?.Record != null && x.Clash.Field != null))
 		{
-			RecordId = record.Id,
-			FieldName = field.Name,
-			ChosenModUUID = isCustom ? "" : chosenModUUID,
-			CustomValue = isCustom ? (customValue ?? "") : null,
-			ContenderFingerprint = MergePatchFingerprint.GetContenderFingerprint(field),
-			ModValues = field.ModValues.ToList(),
-			DecidedAt = decidedAt
-		};
-	}
-
-	/// <summary>
-	/// A flagged decision to let the mod loaded last win ("Use the later mod for all the rest").
-	/// </summary>
-	public static MergeDecision CreateLaterModDecision(MergeRecordResult record, MergeFieldResult field, DateTimeOffset decidedAt)
-	{
-		var decision = CreateDecision(record, field, GetLaterModUUID(field), null, decidedAt);
-		decision.IsDefaulted = true;
-		return decision;
-	}
-
-	public static List<MergeDecision> CreateLaterModDecisions(IEnumerable<MergeClash> clashes, DateTimeOffset decidedAt)
-	{
-		return clashes.Select(x => CreateLaterModDecision(x.Record, x.Field, decidedAt)).ToList();
-	}
-
-	/// <summary>
-	/// Shows a decision on a result without re-running the merge: sets the merged value, the chosen mod and the status.
-	/// The patch itself is always built from a fresh analysis with the decisions saved.
-	/// </summary>
-	public static void ApplyDecision(MergeFieldResult field, MergeDecision decision)
-	{
-		if (String.IsNullOrEmpty(decision.ChosenModUUID))
-		{
-			field.MergedValue = decision.CustomValue;
-			field.ChosenModUUID = "";
+			var custom = String.IsNullOrEmpty(choice.ChosenModUUID) ? (choice.CustomValue ?? "") : null;
+			engine.Decide(choice.Clash.Record, choice.Clash.Field.Name, choice.ChosenModUUID, custom, decisions);
+			count++;
 		}
-		else
+		if (resolution.UseLaterModForRest)
 		{
-			field.MergedValue = GetModValue(field, decision.ChosenModUUID);
-			field.ChosenModUUID = decision.ChosenModUUID;
+			count += engine.UseLaterModForRemaining(results, decisions);
 		}
-		field.Status = decision.IsDefaulted ? MergeStatus.DefaultedToLaterMod : MergeStatus.UserResolved;
-	}
-
-	/// <summary>
-	/// The mods whose value for the field differs from when the decision was made (including mods that weren't competing then).
-	/// </summary>
-	public static List<string> GetChangedModUUIDs(MergeDecision previous, MergeFieldResult field)
-	{
-		var changed = new List<string>();
-		var old = new Dictionary<string, string>();
-		foreach (var kvp in previous.ModValues)
-		{
-			old.TryAdd(kvp.Key, kvp.Value);
-		}
-		foreach (var kvp in field.ModValues)
-		{
-			if (!old.TryGetValue(kvp.Key, out var oldValue) || oldValue != kvp.Value)
-			{
-				changed.Add(kvp.Key);
-			}
-		}
-		return changed;
+		return count;
 	}
 }
