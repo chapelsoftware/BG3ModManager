@@ -8,12 +8,14 @@ namespace DivinityModManager.Models.Conflicts;
 public class ModConflictRules
 {
 	/// <summary>
-	/// Files every mod has that never conflict in a meaningful way.
+	/// Files that never conflict in a meaningful way.
 	/// Two meta.lsx files only collide when two paks use the same folder, which the mod loader already reports as duplicates.
+	/// Markdown files (readmes and notes some mods include) are never read by the game.
 	/// </summary>
 	public static readonly string[] DefaultIgnoredPaths = new string[]
 	{
 		"Mods/*/meta.lsx",
+		"**.md",
 	};
 
 	public static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
