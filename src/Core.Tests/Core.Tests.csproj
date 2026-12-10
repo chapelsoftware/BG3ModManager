@@ -12,6 +12,7 @@
 		<Compile Include="..\Core\Enums\ModConflict*.cs" Link="Linked\Enums\%(Filename)%(Extension)" />
 		<Compile Include="..\Core\Models\Conflicts\ModConflict*.cs" Link="Linked\Models\Conflicts\%(Filename)%(Extension)" />
 		<Compile Include="..\Core\Util\DivinityModConflictDetector.cs" Link="Linked\Util\%(Filename)%(Extension)" />
+		<Compile Include="..\Core\Util\DivinityModConflictFormatter.cs" Link="Linked\Util\%(Filename)%(Extension)" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
