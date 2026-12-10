@@ -1,4 +1,4 @@
-﻿﻿namespace DivinityModManager.Models.Merging;
+﻿namespace DivinityModManager.Models.Merging;
 
 /// <summary>
 /// The merge outcome for one field (or, for list-like fields, the whole list) of a record.

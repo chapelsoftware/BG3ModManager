@@ -28,9 +28,27 @@ public class MergeKindRules
 	/// </summary>
 	public List<MergeChildKeyRule> ChildKeys { get; set; }
 
+	/// <summary>
+	/// Attributes tried, in order, for the key of a child node with no ChildKeys rule. Children with none of them have no key.
+	/// </summary>
+	public List<string> FallbackChildKeyAttributes { get; set; }
+
+	/// <summary>
+	/// A field that, set to "1", makes the game add the record to the earlier definition instead of replacing it (TreasureTable CanMerge).
+	/// Empty if the kind has none.
+	/// </summary>
+	public string AppendFlagField { get; set; }
+
+	/// <summary>
+	/// Plain-language names for fields and child nodes, shown in explanations, e.g. VisualTemplate is "appearance".
+	/// </summary>
+	public List<MergeFieldLabel> Labels { get; set; }
+
 	public MergeListFieldRule GetListField(string fieldName) => ListFields.FirstOrDefault(x => x.Name == fieldName);
 
 	public MergeChildKeyRule GetChildKey(string nodeId) => ChildKeys.FirstOrDefault(x => x.NodeId == nodeId);
+
+	public string GetLabel(string name) => Labels.FirstOrDefault(x => x.Name == name)?.Label;
 
 	public override string ToString() => $"[MergeKindRules] Kind({Kind}) ListFields({ListFields.Count}) ChildKeys({ChildKeys.Count})";
 
@@ -40,5 +58,8 @@ public class MergeKindRules
 		IdentityFields = new List<string>();
 		CooperativeFields = new List<string>();
 		ChildKeys = new List<MergeChildKeyRule>();
+		FallbackChildKeyAttributes = new List<string>();
+		AppendFlagField = "";
+		Labels = new List<MergeFieldLabel>();
 	}
 }

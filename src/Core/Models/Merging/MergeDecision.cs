@@ -1,4 +1,4 @@
-﻿﻿namespace DivinityModManager.Models.Merging;
+﻿namespace DivinityModManager.Models.Merging;
 
 /// <summary>
 /// A choice the user made for a field the mods disagree on. Saved so it applies again on every rebuild.

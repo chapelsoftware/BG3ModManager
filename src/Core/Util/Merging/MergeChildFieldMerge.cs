@@ -25,7 +25,7 @@ internal class MergeChildFieldMerge : MergeSetFieldMerge<MergeChildNode>
 		return MergeTextUtils.JoinList(nodes.Select(x => MergeChildNodes.GetDisplay(x, _rules)));
 	}
 
-	public MergeChildFieldMerge(string name, string noun, MergeKindRules rules, List<MergeChildNode> baseItems, List<MergeRecordLayer> layers, List<List<MergeChildNode>> modItems)
+	public MergeChildFieldMerge(string name, string noun, MergeKindRules rules, List<MergeChildNode> baseItems, List<MergeRecordLayer> layers, List<List<MergeChildNode>> modItems, Func<MergeChildNode, string> getClashKey = null)
 		: base(name, noun, layers, x => MergeChildNodes.GetDisplay(x, rules))
 	{
 		_rules = rules;
@@ -37,7 +37,7 @@ internal class MergeChildFieldMerge : MergeSetFieldMerge<MergeChildNode>
 			Result.ModValues.Add(new KeyValuePair<string, string>(layers[i].ModUUID, Describe(modItems[i])));
 		}
 
-		Initialize(baseItems, modItems, MergeChildNodes.GetSignature, x => MergeChildNodes.GetClashKey(x, rules));
+		Initialize(baseItems, modItems, MergeChildNodes.GetSignature, getClashKey ?? (x => MergeChildNodes.GetClashKey(x, rules)));
 		UpdateMergedValue(-1);
 	}
 }

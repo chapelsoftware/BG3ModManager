@@ -21,6 +21,12 @@ public class MergeEngine
 				return new MergeProgressionMerger(Rules);
 			case MergeRecordKind.LocaHandle:
 				return new MergeLocaMerger(Rules);
+			case MergeRecordKind.RootTemplate:
+				return new MergeRootTemplateMerger(Rules);
+			case MergeRecordKind.TreasureTable:
+				return new MergeTreasureTableMerger(Rules);
+			case MergeRecordKind.Equipment:
+				return new MergeEquipmentMerger(Rules);
 			default:
 				return new MergeLsxNodeMerger(Rules, kind);
 		}

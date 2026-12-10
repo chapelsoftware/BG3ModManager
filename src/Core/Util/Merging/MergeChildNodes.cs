@@ -19,10 +19,26 @@ public static class MergeChildNodes
 		var rule = rules?.GetChildKey(node.Id);
 		if (rule != null)
 		{
-			return node.Fields.FirstOrDefault(x => x.Name == rule.KeyAttribute)?.Value ?? "";
+			return NormalizeKey(node.Fields.FirstOrDefault(x => x.Name == rule.KeyAttribute)?.Value);
+		}
+		if (rules != null)
+		{
+			foreach (var attribute in rules.FallbackChildKeyAttributes)
+			{
+				var field = node.Fields.FirstOrDefault(x => x.Name == attribute);
+				if (field != null)
+				{
+					return NormalizeKey(field.Value);
+				}
+			}
 		}
 		return "";
 	}
+
+	/// <summary>
+	/// GUIDs are compared case-insensitively by the game, so keys are trimmed and lowercased (as the record readers do).
+	/// </summary>
+	public static string NormalizeKey(string value) => String.IsNullOrEmpty(value) ? "" : value.Trim().ToLowerInvariant();
 
 	/// <summary>
 	/// A child with no key and no attributes only groups other children (e.g. a Progression's SubClasses), so it's merged inside.
@@ -51,8 +67,7 @@ public static class MergeChildNodes
 		var key = GetKey(node, rules);
 		if (key != "" && node.Children.Count == 0)
 		{
-			var keyAttribute = rules?.GetChildKey(node.Id)?.KeyAttribute;
-			if (node.Fields.All(x => x.Name == keyAttribute || x.Value == key))
+			if (node.Fields.All(x => NormalizeKey(x.Value) == key))
 			{
 				return key;
 			}

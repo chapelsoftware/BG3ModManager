@@ -34,6 +34,21 @@ internal abstract class MergeRecordMerger
 		AddFields(baseRecord, layers, merges);
 		var plan = AddChildren(baseRecord, layers, merges);
 
+		ApplyLabels(merges);
+
+		var cooperative = FindCooperativeReason(baseRecord, layers);
+		if (cooperative != null)
+		{
+			// The game combines these versions itself, so nothing is written.
+			foreach (var merge in merges)
+			{
+				merge.Result.Status = MergeStatus.Unchanged;
+			}
+			result.Fields = merges.Select(x => x.Result).ToList();
+			result.Explanation = cooperative;
+			return result;
+		}
+
 		var unmergeable = FindUnmergeableReason(baseRecord, layers);
 		if (unmergeable != null)
 		{
@@ -128,6 +143,23 @@ internal abstract class MergeRecordMerger
 	/// Adds field merges for child nodes and returns the plan that builds the merged children, or null if the kind has none.
 	/// </summary>
 	protected virtual MergeChildPlan AddChildren(MergeRecord baseRecord, List<MergeRecordLayer> layers, List<MergeFieldMerge> merges) => null;
+
+	private void ApplyLabels(List<MergeFieldMerge> merges)
+	{
+		foreach (var merge in merges)
+		{
+			var label = KindRules.GetLabel(merge.Result.Name);
+			if (!String.IsNullOrEmpty(label))
+			{
+				merge.Result.Explanation = $"{Char.ToUpperInvariant(label[0])}{label.Substring(1)}: {merge.Result.Explanation}";
+			}
+		}
+	}
+
+	/// <summary>
+	/// Why the game combines the versions on its own, so nothing needs writing, or null if it doesn't.
+	/// </summary>
+	protected virtual string FindCooperativeReason(MergeRecord baseRecord, List<MergeRecordLayer> layers) => null;
 
 	/// <summary>
 	/// Why the versions can't be combined at all, or null if they can.

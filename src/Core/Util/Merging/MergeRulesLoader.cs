@@ -35,6 +35,11 @@ public static class MergeRulesLoader
 		return new MergeListFieldRule { Name = name, Noun = noun, ClashKeyArgs = clashKeyArgs.ToList() };
 	}
 
+	private static MergeFieldLabel Label(string name, string label)
+	{
+		return new MergeFieldLabel { Name = name, Label = label };
+	}
+
 	private static MergeChildKeyRule ChildKey(string nodeId, string keyAttribute, string noun)
 	{
 		return new MergeChildKeyRule { NodeId = nodeId, KeyAttribute = keyAttribute, Noun = noun };
@@ -59,7 +64,7 @@ public static class MergeRulesLoader
 			UUID = CompatibilityFrameworkUUID,
 			Name = "Compatibility Framework",
 			LoadAfterPatch = true,
-			Notes = "Applies other mods' list and progression changes at runtime. Its UUID is a placeholder until confirmed from its meta.lsx."
+			Notes = "Applies list and progression changes from other mods at runtime. Its UUID is a placeholder until confirmed from its meta.lsx."
 		});
 		rules.CooperativeConfigPaths.Add("Mods/*/ScriptExtender/CompatibilityFrameworkConfig.json");
 		rules.CooperativeConfigPaths.Add("Mods/*/ScriptExtender/CompatibilityFrameworkConfig.yaml");
@@ -115,6 +120,61 @@ public static class MergeRulesLoader
 		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.ActionResource });
 		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.LocaHandle });
 
+		// Top-level attributes 3-way; each top-level child compared as a whole subtree.
+		var rootTemplate = new MergeKindRules { Kind = MergeRecordKind.RootTemplate };
+		rootTemplate.FallbackChildKeyAttributes.AddRange(new[] { "UUID", "MapKey", "Object" });
+		rootTemplate.Labels.Add(Label("VisualTemplate", "appearance"));
+		rootTemplate.Labels.Add(Label("CharacterVisualResourceID", "appearance"));
+		rootTemplate.Labels.Add(Label("PhysicsTemplate", "physics"));
+		rootTemplate.Labels.Add(Label("Icon", "icon"));
+		rootTemplate.Labels.Add(Label("DisplayName", "name"));
+		rootTemplate.Labels.Add(Label("Description", "description"));
+		rootTemplate.Labels.Add(Label("Stats", "stats entry"));
+		rootTemplate.Labels.Add(Label("Equipment", "equipment"));
+		rootTemplate.Labels.Add(Label("SpellSet", "spells"));
+		rootTemplate.Labels.Add(Label("Race", "race"));
+		rootTemplate.Labels.Add(Label("Title", "title"));
+		rootTemplate.Labels.Add(Label("Tags", "tags"));
+		rootTemplate.Labels.Add(Label("InventoryList", "inventory"));
+		rootTemplate.Labels.Add(Label("Treasures", "loot"));
+		rootTemplate.Labels.Add(Label("TradeTreasures", "trade goods"));
+		rootTemplate.Labels.Add(Label("SkillList", "spells"));
+		rootTemplate.Labels.Add(Label("StatusList", "statuses"));
+		rootTemplate.Labels.Add(Label("Scripts", "scripts"));
+		rootTemplate.Labels.Add(Label("OnUsePeaceActions", "use actions"));
+		rootTemplate.Labels.Add(Label("OnDestroyActions", "destroy actions"));
+		rootTemplate.Labels.Add(Label("ExcludeInDifficulty", "difficulty exclusions"));
+		rootTemplate.Labels.Add(Label("OnlyInDifficulty", "difficulty restrictions"));
+		rootTemplate.Labels.Add(Label("Visual", "appearance"));
+		rootTemplate.Labels.Add(Label("GameMaster", "game master settings"));
+		rules.Kinds.Add(rootTemplate);
+
+		// Attributes 3-way; children (Tags, colours, Visuals, Gods...) merged as sets by their Object GUID.
+		var race = new MergeKindRules { Kind = MergeRecordKind.Race };
+		race.CooperativeFields.Add("MergedInto");
+		race.FallbackChildKeyAttributes.AddRange(new[] { "Object", "UUID" });
+		race.ChildKeys.Add(ChildKey("Tags", "Object", "tags"));
+		race.ChildKeys.Add(ChildKey("EyeColors", "Object", "eye colours"));
+		race.ChildKeys.Add(ChildKey("HairColors", "Object", "hair colours"));
+		race.ChildKeys.Add(ChildKey("SkinColors", "Object", "skin colours"));
+		race.ChildKeys.Add(ChildKey("TattooColors", "Object", "tattoo colours"));
+		race.ChildKeys.Add(ChildKey("MakeupColors", "Object", "make-up colours"));
+		race.ChildKeys.Add(ChildKey("LipsMakeupColors", "Object", "lip colours"));
+		race.ChildKeys.Add(ChildKey("HairHighlightColors", "Object", "hair highlight colours"));
+		race.ChildKeys.Add(ChildKey("HairGrayingColors", "Object", "hair greying colours"));
+		race.ChildKeys.Add(ChildKey("HornColors", "Object", "horn colours"));
+		race.ChildKeys.Add(ChildKey("HornTipColors", "Object", "horn tip colours"));
+		race.ChildKeys.Add(ChildKey("Visuals", "Object", "visuals"));
+		race.ChildKeys.Add(ChildKey("Gods", "Object", "gods"));
+		race.ChildKeys.Add(ChildKey("ExcludedGods", "Object", "excluded gods"));
+		rules.Kinds.Add(race);
+
+		var treasureTable = new MergeKindRules { Kind = MergeRecordKind.TreasureTable, AppendFlagField = "CanMerge" };
+		rules.Kinds.Add(treasureTable);
+
+		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.Equipment });
+		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.ItemCombo });
+
 		return rules;
 	}
 
@@ -143,6 +203,9 @@ public static class MergeRulesLoader
 			kind.IdentityFields ??= new List<string>();
 			kind.CooperativeFields ??= new List<string>();
 			kind.ChildKeys ??= new List<MergeChildKeyRule>();
+			kind.FallbackChildKeyAttributes ??= new List<string>();
+			kind.AppendFlagField ??= "";
+			kind.Labels ??= new List<MergeFieldLabel>();
 			foreach (var field in kind.ListFields)
 			{
 				field.ClashKeyArgs ??= new List<int>();
