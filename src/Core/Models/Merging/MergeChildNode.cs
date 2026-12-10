@@ -15,6 +15,11 @@ public class MergeChildNode
 	/// </summary>
 	public string Key { get; set; }
 
+	/// <summary>
+	/// The LSX node's key attribute, as LSLib writes it for keyed nodes (e.g. key="MapKey"). Empty if the node has none.
+	/// </summary>
+	public string KeyAttribute { get; set; }
+
 	public List<MergeField> Fields { get; set; }
 	public List<MergeChildNode> Children { get; set; }
 
@@ -24,6 +29,7 @@ public class MergeChildNode
 		{
 			Id = Id,
 			Key = Key,
+			KeyAttribute = KeyAttribute,
 			Fields = Fields.Select(x => x.Clone()).ToList(),
 			Children = Children.Select(x => x.Clone()).ToList()
 		};
@@ -35,6 +41,7 @@ public class MergeChildNode
 	{
 		Id = "";
 		Key = "";
+		KeyAttribute = "";
 		Fields = new List<MergeField>();
 		Children = new List<MergeChildNode>();
 	}

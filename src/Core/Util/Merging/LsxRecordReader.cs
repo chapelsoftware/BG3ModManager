@@ -1,5 +1,6 @@
 ﻿using DivinityModManager.Models.Merging;
 
+using System.Xml;
 using System.Xml.Linq;
 
 namespace DivinityModManager.Util.Merging;
@@ -9,16 +10,22 @@ namespace DivinityModManager.Util.Merging;
 /// <code>
 /// &lt;save&gt;&lt;version/&gt;&lt;region id="SpellLists"&gt;&lt;node id="root"&gt;&lt;children&gt;&lt;node id="SpellList"&gt;...
 /// </code>
-/// Attributes become fields (Name = id, Value = value, ValueType = type) and child nodes become MergeChildNodes.
-/// TranslatedString attributes are stored as "handle;version", the same form stats files use.
-/// Records without a UUID, and regions of other tables, are skipped.
+/// Attributes become fields (Name = id, Value = value, ValueType = type) and child nodes become MergeChildNodes,
+/// recursively. TranslatedString attributes are stored as "handle;version", the same form stats files use.
+/// Records without a key, and regions of other tables, are skipped.
+/// <para>
+/// The document is streamed one record at a time, so large files (RootTemplates) don't have to fit in memory as a tree.
+/// RootTemplates records are the GameObjects nodes, keyed by MapKey; their Type is the node id ("GameObjects"),
+/// and the template's own type ("character", "item"...) stays in the Type field.
+/// </para>
 /// </summary>
 public static class LsxRecordReader
 {
 	/// <summary>
 	/// Reads the records of every supported region in the document. Returns an empty list if the XML can't be parsed.
 	/// </summary>
-	public static List<MergeRecord> Read(string xml, string sourcePath)
+	/// <param name="idFilter">If set, only records whose Id it accepts are returned. Others are skipped without being built.</param>
+	public static List<MergeRecord> Read(string xml, string sourcePath, Predicate<string> idFilter = null)
 	{
 		var records = new List<MergeRecord>();
 		if (String.IsNullOrEmpty(xml))
@@ -26,56 +33,54 @@ public static class LsxRecordReader
 			return records;
 		}
 
-		XDocument doc;
+		var settings = new XmlReaderSettings
+		{
+			IgnoreComments = true,
+			IgnoreWhitespace = true,
+			IgnoreProcessingInstructions = true,
+			DtdProcessing = DtdProcessing.Prohibit
+		};
+
 		try
 		{
-			doc = XDocument.Parse(xml);
-		}
-		catch (System.Xml.XmlException)
-		{
-			return records;
-		}
+			using var stringReader = new StringReader(xml);
+			using var reader = XmlReader.Create(stringReader, settings);
 
-		var save = doc.Root;
-		if (save == null)
-		{
-			return records;
-		}
-
-		foreach (var region in save.Elements("region"))
-		{
-			var regionId = (string)region.Attribute("id") ?? "";
-			var table = LsxTableRules.GetTableByRegion(regionId);
-			if (table == null)
+			LsxTableRules.Table table = null;
+			var regionId = "";
+			reader.MoveToContent();
+			while (!reader.EOF)
 			{
-				continue;
-			}
-
-			foreach (var root in region.Elements("node"))
-			{
-				foreach (var node in GetChildNodes(root))
+				if (reader.NodeType == XmlNodeType.Element)
 				{
-					if ((string)node.Attribute("id") != table.NodeId)
+					// save (0) > region (1) > root node (2) > children (3) > record nodes (4)
+					if (reader.Depth == 1 && reader.LocalName == "region")
 					{
+						regionId = reader.GetAttribute("id") ?? "";
+						table = LsxTableRules.GetTableByRegion(regionId);
+						if (table == null)
+						{
+							reader.Skip();
+							continue;
+						}
+					}
+					else if (reader.Depth == 4 && reader.LocalName == "node" && table != null)
+					{
+						var element = (XElement)XNode.ReadFrom(reader);
+						var record = ReadRecord(element, table, regionId, sourcePath, idFilter);
+						if (record != null)
+						{
+							records.Add(record);
+						}
 						continue;
 					}
-
-					var record = new MergeRecord
-					{
-						Kind = table.Kind,
-						Type = table.NodeId,
-						Region = regionId,
-						SourcePath = sourcePath ?? ""
-					};
-					record.Fields.AddRange(node.Elements("attribute").Select(ReadAttribute));
-					record.Children.AddRange(GetChildNodes(node).Select(ReadChild));
-					record.Key = LsxTableRules.NormalizeKey(record.GetValue(LsxTableRules.KeyAttribute));
-					if (!String.IsNullOrEmpty(record.Key))
-					{
-						records.Add(record);
-					}
 				}
+				reader.Read();
 			}
+		}
+		catch (XmlException)
+		{
+			return new List<MergeRecord>();
 		}
 		return records;
 	}
@@ -87,17 +92,51 @@ public static class LsxRecordReader
 	{
 		try
 		{
-			var version = XDocument.Parse(xml).Root?.Element("version");
-			if (version == null)
+			using var stringReader = new StringReader(xml);
+			using var reader = XmlReader.Create(stringReader);
+			while (reader.Read())
 			{
-				return null;
+				if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "version")
+				{
+					return $"{reader.GetAttribute("major")}.{reader.GetAttribute("minor")}.{reader.GetAttribute("revision")}.{reader.GetAttribute("build")}";
+				}
+				if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "region")
+				{
+					break;
+				}
 			}
-			return $"{(string)version.Attribute("major")}.{(string)version.Attribute("minor")}.{(string)version.Attribute("revision")}.{(string)version.Attribute("build")}";
 		}
-		catch (System.Xml.XmlException)
+		catch (XmlException)
+		{
+		}
+		return null;
+	}
+
+	private static MergeRecord ReadRecord(XElement node, LsxTableRules.Table table, string regionId, string sourcePath, Predicate<string> idFilter)
+	{
+		if ((string)node.Attribute("id") != table.NodeId)
 		{
 			return null;
 		}
+
+		var keyAttribute = node.Elements("attribute").FirstOrDefault(x => (string)x.Attribute("id") == table.KeyAttribute);
+		var key = LsxTableRules.NormalizeKey((string)keyAttribute?.Attribute("value"));
+		if (String.IsNullOrEmpty(key) || (idFilter != null && !idFilter($"{table.Kind}:{key}")))
+		{
+			return null;
+		}
+
+		var record = new MergeRecord
+		{
+			Kind = table.Kind,
+			Key = key,
+			Type = table.NodeId,
+			Region = regionId,
+			SourcePath = sourcePath ?? ""
+		};
+		record.Fields.AddRange(node.Elements("attribute").Select(ReadAttribute));
+		record.Children.AddRange(GetChildNodes(node).Select(ReadChild));
+		return record;
 	}
 
 	private static IEnumerable<XElement> GetChildNodes(XElement node)
@@ -109,7 +148,8 @@ public static class LsxRecordReader
 	{
 		var child = new MergeChildNode
 		{
-			Id = (string)node.Attribute("id") ?? ""
+			Id = (string)node.Attribute("id") ?? "",
+			KeyAttribute = (string)node.Attribute("key") ?? ""
 		};
 		child.Fields.AddRange(node.Elements("attribute").Select(ReadAttribute));
 		child.Children.AddRange(GetChildNodes(node).Select(ReadChild));

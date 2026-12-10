@@ -24,20 +24,34 @@ public static class LsxRecordWriter
 	/// <param name="version">"major.minor.revision.build", or null for DefaultVersion.</param>
 	public static string Write(string region, IEnumerable<MergeRecord> records, string version = null)
 	{
-		var nodes = records.Select(x => new MergeChildNode
+		var table = LsxTableRules.GetTableByRegion(region);
+		return WriteDocument(region, ToNodes(records), version, table?.RootNodeId ?? "root", table?.LslibMeta);
+	}
+
+	/// <summary>
+	/// Writes the records as a table's document, with the table's root node id, version and LSLib metadata.
+	/// </summary>
+	public static string Write(LsxTableRules.Table table, IEnumerable<MergeRecord> records)
+	{
+		return WriteDocument(table.Region, ToNodes(records), table.Version, table.RootNodeId, table.LslibMeta);
+	}
+
+	private static IEnumerable<MergeChildNode> ToNodes(IEnumerable<MergeRecord> records)
+	{
+		return records.Select(x => new MergeChildNode
 		{
 			Id = x.Type,
 			Key = x.Key,
 			Fields = x.Fields,
 			Children = x.Children
 		});
-		return WriteDocument(region, nodes, version);
 	}
 
 	/// <summary>
 	/// Writes a document with one region whose root node has the given children.
 	/// </summary>
-	public static string WriteDocument(string region, IEnumerable<MergeChildNode> rootChildren, string version = null)
+	/// <param name="lslibMeta">LSLib's lslib_meta value for the version element, or null to leave it out.</param>
+	public static string WriteDocument(string region, IEnumerable<MergeChildNode> rootChildren, string version = null, string rootNodeId = "root", string lslibMeta = null)
 	{
 		var parts = (version ?? DefaultVersion).Split('.');
 		string Part(int i) => i < parts.Length ? parts[i] : "0";
@@ -46,9 +60,14 @@ public static class LsxRecordWriter
 		sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>").Append(NewLine);
 		sb.Append("<save>").Append(NewLine);
 		sb.Append("    <version major=\"").Append(Escape(Part(0))).Append("\" minor=\"").Append(Escape(Part(1)))
-			.Append("\" revision=\"").Append(Escape(Part(2))).Append("\" build=\"").Append(Escape(Part(3))).Append("\"/>").Append(NewLine);
+			.Append("\" revision=\"").Append(Escape(Part(2))).Append("\" build=\"").Append(Escape(Part(3))).Append('"');
+		if (!String.IsNullOrEmpty(lslibMeta))
+		{
+			sb.Append(" lslib_meta=\"").Append(Escape(lslibMeta)).Append('"');
+		}
+		sb.Append("/>").Append(NewLine);
 		sb.Append("    <region id=\"").Append(Escape(region)).Append("\">").Append(NewLine);
-		WriteNode(sb, new MergeChildNode { Id = "root", Children = rootChildren.ToList() }, 2);
+		WriteNode(sb, new MergeChildNode { Id = rootNodeId, Children = rootChildren.ToList() }, 2);
 		sb.Append("    </region>").Append(NewLine);
 		sb.Append("</save>").Append(NewLine);
 		return sb.ToString();
@@ -58,6 +77,10 @@ public static class LsxRecordWriter
 	{
 		var indent = new string(' ', depth * 4);
 		sb.Append(indent).Append("<node id=\"").Append(Escape(node.Id)).Append('"');
+		if (!String.IsNullOrEmpty(node.KeyAttribute))
+		{
+			sb.Append(" key=\"").Append(Escape(node.KeyAttribute)).Append('"');
+		}
 		if (node.Fields.Count == 0 && node.Children.Count == 0)
 		{
 			sb.Append("/>").Append(NewLine);
