@@ -13,10 +13,12 @@ public class MergeDecisionTests
 
 	private static MergeRecord Sword(params string[] namesAndValues) => Stats("WPN_Test_Sword", "Weapon", "", namesAndValues);
 
-	private static MergeContestedRecord DamageClash(string valueA = "2d6", string valueB = "3d6")
+	private static MergeConflictSet DamageClash(string valueA = "2d6", string valueB = "3d6")
 	{
-		return new MergeContestedRecord
+		return new MergeConflictSet
 		{
+			Kind = MergeRecordKind.StatsEntry,
+			Key = "WPN_Test_Sword",
 			Base = Sword("Damage", "1d6", "Weight", "1"),
 			Contenders = new List<MergeRecordLayer> { A(Sword("Damage", valueA, "Weight", "1")), B(Sword("Damage", valueB, "Weight", "1")) }
 		};
@@ -242,8 +244,10 @@ public class MergeDecisionTests
 		var inputs = new[]
 		{
 			DamageClash(),
-			new MergeContestedRecord
+			new MergeConflictSet
 			{
+				Kind = MergeRecordKind.Progression,
+				Key = "p",
 				Base = Progression("p", "3", Array.Empty<string>(), SubClasses("s1")),
 				Contenders = new List<MergeRecordLayer> { A(Progression("p", "3", Array.Empty<string>(), SubClasses("s1", "a"))), B(Progression("p", "3", Array.Empty<string>(), SubClasses("s1", "b"))) }
 			}

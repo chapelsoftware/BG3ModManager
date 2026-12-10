@@ -9,6 +9,7 @@ namespace DivinityModManager.Util.Merging;
 internal class MergeRootTemplateMerger : MergeRecordMerger
 {
 	public const string ChildFieldPrefix = "child:";
+	public const string TemplateTypeField = "Type";
 
 	private readonly List<MergeSubtreeFieldMerge> _subtrees = new List<MergeSubtreeFieldMerge>();
 
@@ -33,9 +34,18 @@ internal class MergeRootTemplateMerger : MergeRecordMerger
 		return keyed;
 	}
 
+	/// <summary>
+	/// The template's own type ("character", "item"...), from its Type attribute. The record's Type is the node id, GameObjects.
+	/// </summary>
+	private static string GetTemplateType(MergeRecord record, string fallback)
+	{
+		var type = record.GetValue(TemplateTypeField);
+		return !String.IsNullOrEmpty(type) ? type.ToLowerInvariant() : fallback;
+	}
+
 	private string GetSubject(MergeRecord record, string nodeId)
 	{
-		var type = !String.IsNullOrEmpty(record.Type) ? record.Type.ToLowerInvariant() : "template";
+		var type = GetTemplateType(record, "template");
 		var label = KindRules.GetLabel(nodeId);
 		return !String.IsNullOrEmpty(label) ? $"this {type}'s {label} ({nodeId})" : $"this {type}'s {nodeId}";
 	}
@@ -81,7 +91,7 @@ internal class MergeRootTemplateMerger : MergeRecordMerger
 
 	protected override string GetRecordLabel(MergeRecord record)
 	{
-		var type = !String.IsNullOrEmpty(record.Type) ? record.Type.ToLowerInvariant() : "root";
+		var type = GetTemplateType(record, "root");
 		var name = record.GetValue("Name");
 		return !String.IsNullOrEmpty(name) ? $"the {type} template \"{name}\"" : $"the {type} template {record.Key}";
 	}
