@@ -94,6 +94,19 @@ public class DivinityModConflictDetectorTests
 	}
 
 	[Fact]
+	public void MarkdownFiles_AreHiddenByDefault()
+	{
+		var a = Mod("A", new[] { "Readme.md", "Public/A/Notes.md", "Public/Shared/x.lsx" });
+		var b = Mod("B", new[] { "readme.MD", "Public/A/Notes.md", "Public/Shared/x.lsx" });
+
+		var report = DivinityModConflictDetector.FindFileConflicts(new[] { a, b });
+
+		var entry = Assert.Single(report.Entries);
+		Assert.Equal("Public/Shared/x.lsx", entry.Key);
+		Assert.Equal(3, report.AllEntries.Count);
+	}
+
+	[Fact]
 	public void CustomRules_HideMatchingPaths()
 	{
 		var a = Mod("A", new[] { "Public/Shared/Assets/x.dds", "Public/Shared/Lists/l.lsx" });

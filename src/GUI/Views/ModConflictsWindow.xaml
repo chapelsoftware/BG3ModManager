@@ -39,7 +39,13 @@
 				x:Name="SeverityComboBox"
 				MinWidth="100"
 				Margin="4,0"
-				ToolTip="Info: expected overrides, such as a patch replacing files of a mod it depends on&#x0a;Warning: one mod replaces another mod's files, or a force-loaded pak is involved" />
+				ToolTip="Info: expected overrides, such as a patch replacing files of a mod it depends on&#x0a;Warning: one mod replaces another mod's files, or a force-loaded pak is involved">
+				<ComboBox.ItemTemplate>
+					<DataTemplate>
+						<TextBlock Text="{Binding}" />
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+			</ComboBox>
 			<TextBlock
 				Margin="12,0,4,0"
 				VerticalAlignment="Center"
