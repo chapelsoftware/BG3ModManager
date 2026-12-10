@@ -324,7 +324,11 @@ internal abstract class MergeRecordMerger
 		var label = GetRecordLabel(layers[layers.Count - 1].Record);
 		var text = $"{MergeExplanations.JoinNames(names)} {verb} {label}.";
 
-		string list(MergeStatus status) => String.Join(", ", fields.Where(x => x.Status == status).Select(x => x.Name));
+		string list(MergeStatus status)
+		{
+			var names = fields.Where(x => x.Status == status).Select(x => x.Name).ToList();
+			return names.Count > 0 ? MergeExplanations.ListItems(names) : "";
+		}
 		var parts = new List<KeyValuePair<string, string>>
 		{
 			new KeyValuePair<string, string>("Combined automatically", list(MergeStatus.AutoMerged)),
