@@ -3,6 +3,7 @@
 using DivinityModManager.Extensions;
 using DivinityModManager.Models;
 using DivinityModManager.Models.App;
+using DivinityModManager.Util.Merging;
 
 using DynamicData;
 
@@ -1448,7 +1449,8 @@ public static partial class DivinityModDataLoader
 			var mData = allMods.FirstOrDefault(x => x.UUID == m.UUID);
 			if (mData != null)
 			{
-				if (addDependencies && mData.HasDependencies)
+				// The merge patch's dependencies are the mods it was built from, so they mustn't reactivate mods the user turned off
+				if (addDependencies && mData.HasDependencies && !mData.IsMergePatch)
 				{
 					orderList.AddRange(GetDependencyMods(mData, allMods, addedMods));
 				}
@@ -1465,7 +1467,7 @@ public static partial class DivinityModDataLoader
 			}
 		}
 
-		return orderList;
+		return MergePatchOrder.PinPatch(orderList, x => x.IsMergePatch, x => x.IsCompatibilityFramework);
 	}
 
 	public static string GenerateModSettingsFile(IEnumerable<DivinityModData> orderList)

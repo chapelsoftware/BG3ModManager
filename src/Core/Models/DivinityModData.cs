@@ -1,4 +1,4 @@
-
+﻿
 
 using DivinityModManager.Models.Github;
 using DivinityModManager.Models.NexusMods;
@@ -180,6 +180,25 @@ public class DivinityModData : DivinityBaseModData, ISelectable
 	[Reactive] public string DataConflictToolTip { get; set; }
 	[ObservableAsProperty] public Visibility DataConflictIconVisibility { get; }
 	[ObservableAsProperty] public Visibility DataConflictsVisibility { get; }
+
+	/// <summary>
+	/// True for the generated merge patch, set by MergePatchService. It's pinned to the end of the load order.
+	/// </summary>
+	[Reactive] public bool IsMergePatch { get; set; }
+
+	/// <summary>
+	/// True if the mod changes game data through Compatibility Framework (a CompatibilityFrameworkConfig file), set by MergePatchService.
+	/// Those changes are applied at runtime on top of the merge patch, so the patch leaves them alone.
+	/// </summary>
+	[Reactive] public bool UsesCompatibilityFramework { get; set; }
+
+	/// <summary>
+	/// True for Compatibility Framework itself, which loads after the merge patch.
+	/// </summary>
+	[Reactive] public bool IsCompatibilityFramework { get; set; }
+
+	[ObservableAsProperty] public Visibility MergePatchIconVisibility { get; }
+	[ObservableAsProperty] public Visibility CompatibilityFrameworkIconVisibility { get; }
 
 	[Reactive] public bool HasScriptExtenderSettings { get; set; }
 
@@ -478,15 +497,29 @@ public class DivinityModData : DivinityBaseModData, ISelectable
 			.Select(PropertyConverters.BoolToVisibility)
 			.ToUIProperty(this, x => x.DataConflictsVisibility, Visibility.Collapsed);
 
+		this.WhenAnyValue(x => x.IsMergePatch)
+			.Select(PropertyConverters.BoolToVisibility)
+			.ToUIProperty(this, x => x.MergePatchIconVisibility, Visibility.Collapsed);
+
+		this.WhenAnyValue(x => x.UsesCompatibilityFramework)
+			.Select(PropertyConverters.BoolToVisibility)
+			.ToUIProperty(this, x => x.CompatibilityFrameworkIconVisibility, Visibility.Collapsed);
+
 		this.WhenAnyValue(x => x.IsActive, x => x.IsForceLoaded, x => x.IsForceLoadedMergedMod,
-			x => x.ForceAllowInLoadOrder).Subscribe((b) =>
+			x => x.ForceAllowInLoadOrder, x => x.IsMergePatch).Subscribe((b) =>
 			{
 				var isActive = b.Item1;
 				var isForceLoaded = b.Item2;
 				var isForceLoadedMergedMod = b.Item3;
 				var forceAllowInLoadOrder = b.Item4;
+				var isMergePatch = b.Item5;
 
-				if (forceAllowInLoadOrder || isActive)
+				if (isMergePatch && isActive)
+				{
+					// Pinned to the end of the active list
+					CanDrag = false;
+				}
+				else if (forceAllowInLoadOrder || isActive)
 				{
 					CanDrag = true;
 				}

@@ -104,6 +104,20 @@ public class DivinityModManagerSettings : ReactiveObject
 	[DataMember, Reactive] public bool EnableConflictDetection { get; set; }
 
 	[DefaultValue(false)]
+	[SettingsEntry("Merge Patch (Experimental)", "Combine the changes several mods make to the same game data into a generated patch mod that loads last\nYour mods are never modified. See Tools > Merge Patch")]
+	[DataMember, Reactive] public bool EnableMergePatch { get; set; }
+
+	[DefaultValue(true)]
+	[SettingsEntry("Merge Patch - Rebuild on Export", "When exporting the load order to the game, rebuild the merge patch first if it's out of date\nIf new clashes appeared, you're asked to pick a value for each one before exporting")]
+	[DataMember, Reactive] public bool MergePatchAutoRebuild { get; set; }
+
+	/// <summary>
+	/// The generated merge patch's UUID, created the first time a patch is built and kept from then on.
+	/// </summary>
+	[DefaultValue("")]
+	[DataMember, Reactive] public string MergePatchUUID { get; set; }
+
+	[DefaultValue(false)]
 	[Reactive] public bool DisplayFileNames { get; set; }
 
 	[DefaultValue(false)]
