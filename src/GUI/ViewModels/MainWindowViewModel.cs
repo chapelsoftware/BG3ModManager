@@ -5,6 +5,7 @@ using DivinityModManager.AppServices;
 using DivinityModManager.Extensions;
 using DivinityModManager.Models;
 using DivinityModManager.Models.App;
+using DivinityModManager.Models.Conflicts;
 using DivinityModManager.Models.Extender;
 using DivinityModManager.Models.NexusMods;
 using DivinityModManager.ModUpdater;
@@ -166,6 +167,9 @@ public class MainWindowViewModel : BaseHistoryViewModel, IActivatableViewModel, 
 
 	private readonly ReadOnlyObservableCollection<DivinityModData> _forceLoadedMods;
 	public ReadOnlyObservableCollection<DivinityModData> ForceLoadedMods => _forceLoadedMods;
+
+	public ModConflictService ModConflicts { get; private set; }
+	private bool _alertModConflicts = false;
 
 	private readonly ReadOnlyObservableCollection<DivinityModData> _userMods;
 	public ReadOnlyObservableCollection<DivinityModData> UserMods => _userMods;
@@ -2532,6 +2536,9 @@ Directory the zip will be extracted to:
 			IsLoadingOrder = false;
 			IsInitialized = true;
 
+			_alertModConflicts = true;
+			CheckForModConflicts();
+
 			if (AppSettings.FeatureEnabled("ScriptExtender"))
 			{
 				LoadExtenderSettingsBackground();
@@ -4886,6 +4893,40 @@ Directory the zip will be extracted to:
 			SelectedModOrder.Order.Clear();
 			SelectedModOrder.AddRange(ActiveMods, true);
 		}
+
+		if (!IsRefreshing)
+		{
+			CheckForModConflicts();
+		}
+	}
+
+	/// <summary>
+	/// Find files that more than one mod in the exported load order (or a force-loaded pak) provides.
+	/// </summary>
+	private void CheckForModConflicts()
+	{
+		if (Settings.EnableConflictDetection && SelectedModOrder != null)
+		{
+			var orderedMods = DivinityModDataLoader.BuildOutputList(SelectedModOrder.Order, mods.Items, Settings.AutoAddDependenciesWhenExporting, SelectedAdventureMod);
+			ModConflicts.Check(orderedMods, ForceLoadedMods);
+		}
+		else
+		{
+			ModConflicts.Clear();
+		}
+	}
+
+	private void OnModConflictsChecked(ModConflictReport report)
+	{
+		if (_alertModConflicts)
+		{
+			_alertModConflicts = false;
+			var total = report.Entries.Count(x => x.Severity >= ModConflictSeverity.Warning);
+			if (total > 0)
+			{
+				ShowAlert($"{total} mod file conflict{(total == 1 ? "" : "s")} found (Tools > Show Mod Conflicts)", AlertType.Warning, 60);
+			}
+		}
 	}
 
 	public MainWindowViewModel() : base()
@@ -4903,6 +4944,17 @@ Directory the zip will be extracted to:
 		RxApp.DefaultExceptionHandler = exceptionHandler;
 
 		this.ModUpdatesViewData = new ModUpdatesViewData(this);
+
+		ModConflicts = new ModConflictService();
+		ModConflicts.WhenAnyValue(x => x.Report).Skip(1).Subscribe(OnModConflictsChecked);
+		this.WhenAnyValue(x => x.Settings.EnableConflictDetection, x => x.Settings.AutoAddDependenciesWhenExporting, x => x.SelectedAdventureMod)
+			.Skip(1).Throttle(TimeSpan.FromMilliseconds(250)).ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ =>
+			{
+				if (IsInitialized && !IsRefreshing)
+				{
+					CheckForModConflicts();
+				}
+			});
 
 		var assembly = Assembly.GetExecutingAssembly();
 		var productName = ((AssemblyProductAttribute)Attribute.GetCustomAttribute(assembly, typeof(AssemblyProductAttribute), false)).Product;

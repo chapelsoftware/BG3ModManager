@@ -117,6 +117,9 @@ public class AppKeys : ReactiveObject
 	[MenuSettings("Tools", "Toggle Version Generator Window", Tooltip = "A tool for mod authors to generate version numbers for a mod's meta.lsx")]
 	public Hotkey ToggleVersionGeneratorWindow { get; private set; } = new Hotkey(Key.G, ModifierKeys.Control);
 
+	[MenuSettings("Tools", "Show Mod Conflicts...", Tooltip = "List files that more than one active mod provides, and which mod's file the game uses")]
+	public Hotkey ShowModConflicts { get; private set; } = new Hotkey(Key.K, ModifierKeys.Control | ModifierKeys.Shift);
+
 	[MenuSettings("Tools", "Download & Extract the Script Extender...")]
 	public Hotkey DownloadScriptExtender { get; private set; } = new Hotkey(Key.T, ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Alt);
 
