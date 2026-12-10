@@ -4967,7 +4967,7 @@ Directory the zip will be extracted to:
 		MergePatch = new MergePatchViewData(this);
 		ModConflicts = new ModConflictService();
 		ModConflicts.WhenAnyValue(x => x.Report).Skip(1).Subscribe(OnModConflictsChecked);
-		this.WhenAnyValue(x => x.Settings.EnableConflictDetection, x => x.Settings.AutoAddDependenciesWhenExporting, x => x.SelectedAdventureMod)
+		this.WhenAnyValue(x => x.Settings.EnableConflictDetection, x => x.Settings.AutoAddDependenciesWhenExporting, x => x.SelectedAdventureModIndex)
 			.Skip(1).Throttle(TimeSpan.FromMilliseconds(250)).ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ =>
 			{
 				if (IsInitialized && !IsRefreshing)
