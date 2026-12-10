@@ -24,6 +24,14 @@ public class MergeKindRules
 	public List<string> CooperativeFields { get; set; }
 
 	/// <summary>
+	/// Attributes that record how the file was saved rather than what the record does, e.g. a RootTemplate's _OriginalFileVersion_
+	/// (the toolkit version that saved it). Versions that differ only in these are the same, so a mod that re-saves a record without
+	/// changing it doesn't compete. They are never merged or explained: the merged record takes the last competing mod's value.
+	/// Only the record's own attributes are checked, not its child nodes'.
+	/// </summary>
+	public List<string> MetadataFields { get; set; }
+
+	/// <summary>
 	/// How child nodes are matched between versions, by node id.
 	/// </summary>
 	public List<MergeChildKeyRule> ChildKeys { get; set; }
@@ -50,6 +58,8 @@ public class MergeKindRules
 
 	public string GetLabel(string name) => Labels.FirstOrDefault(x => x.Name == name)?.Label;
 
+	public bool IsMetadataField(string name) => MetadataFields.Contains(name);
+
 	public override string ToString() => $"[MergeKindRules] Kind({Kind}) ListFields({ListFields.Count}) ChildKeys({ChildKeys.Count})";
 
 	public MergeKindRules()
@@ -57,6 +67,7 @@ public class MergeKindRules
 		ListFields = new List<MergeListFieldRule>();
 		IdentityFields = new List<string>();
 		CooperativeFields = new List<string>();
+		MetadataFields = new List<string>();
 		ChildKeys = new List<MergeChildKeyRule>();
 		FallbackChildKeyAttributes = new List<string>();
 		AppendFlagField = "";

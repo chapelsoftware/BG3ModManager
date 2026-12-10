@@ -47,6 +47,11 @@ public class MergeEngine
 			{
 				continue;
 			}
+			// Versions that only differ in metadata (e.g. re-saved by a newer toolkit) aren't a conflict.
+			if (MergeRecordMerger.DiffersOnlyInMetadata(conflict.Base, conflict.Contenders.Select(x => x?.Record), Rules.GetKindRules(conflict.Kind)))
+			{
+				continue;
+			}
 			results.Add(Merge(conflict.Base, conflict.Contenders, decisions, defaultToLaterMod));
 		}
 		return results.OrderBy(x => x.Kind).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();

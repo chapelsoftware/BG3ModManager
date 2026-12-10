@@ -36,6 +36,16 @@ internal abstract class MergeRecordMerger
 
 		ApplyLabels(merges);
 
+		if (DiffersOnlyInMetadata(baseRecord, layers.Select(x => x.Record), KindRules))
+		{
+			// Re-saved without real changes (e.g. by a newer toolkit), so any version will do and nothing is written.
+			result.Fields = GetFieldResults(merges);
+			var verb = layers.Count == 1 ? "only re-saves" : "only re-save";
+			result.Explanation = $"{MergeExplanations.JoinNames(layers.Select(MergeExplanations.GetModName))} {verb} {GetRecordLabel(layers[layers.Count - 1].Record)} "
+				+ "without changing what it does, so there is nothing to merge.";
+			return result;
+		}
+
 		var cooperative = FindCooperativeReason(baseRecord, layers);
 		if (cooperative != null)
 		{
@@ -44,7 +54,7 @@ internal abstract class MergeRecordMerger
 			{
 				merge.Result.Status = MergeStatus.Unchanged;
 			}
-			result.Fields = merges.Select(x => x.Result).ToList();
+			result.Fields = GetFieldResults(merges);
 			result.Explanation = cooperative;
 			return result;
 		}
@@ -53,7 +63,7 @@ internal abstract class MergeRecordMerger
 		if (unmergeable != null)
 		{
 			var winner = layers.Count - 1;
-			foreach (var merge in merges)
+			foreach (var merge in merges.Where(x => !x.IsMetadata))
 			{
 				var differs = merge.ValuesDiffer;
 				merge.TakeWholeValue(winner);
@@ -75,13 +85,34 @@ internal abstract class MergeRecordMerger
 			result.Merged = BuildMerged(baseRecord, key, layers, merges, plan);
 		}
 
-		result.Fields = merges.Select(x => x.Result).ToList();
+		result.Fields = GetFieldResults(merges);
 		if (unmergeable == null)
 		{
 			result.Explanation = ExplainRecord(layers, result.Fields);
 		}
 		return result;
 	}
+
+	/// <summary>
+	/// True if the versions differ from the base only in metadata fields (MergeKindRules.MetadataFields), so there is nothing to merge.
+	/// False if there is no base, or the versions are all exactly the base.
+	/// </summary>
+	public static bool DiffersOnlyInMetadata(MergeRecord baseRecord, IEnumerable<MergeRecord> versions, MergeKindRules kindRules)
+	{
+		if (baseRecord == null || kindRules == null || kindRules.MetadataFields.Count == 0)
+		{
+			return false;
+		}
+		var records = versions.Where(x => x != null).ToList();
+		return records.Count > 0
+			&& records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord, kindRules.MetadataFields))
+			&& !records.All(x => LayeredRecordStore.AreEquivalent(x, baseRecord));
+	}
+
+	/// <summary>
+	/// The field results shown for the record: every field but the metadata ones.
+	/// </summary>
+	private static List<MergeFieldResult> GetFieldResults(List<MergeFieldMerge> merges) => merges.Where(x => !x.IsMetadata).Select(x => x.Result).ToList();
 
 	private bool IsCooperative(MergeRecordLayer layer)
 	{
@@ -123,6 +154,10 @@ internal abstract class MergeRecordMerger
 		var baseField = baseRecord?.GetField(name);
 		var values = layers.Select(x => x.Record.GetValue(name)).ToList();
 		var valueTypes = layers.Select(x => x.Record.GetField(name)?.ValueType ?? "").ToList();
+		if (KindRules.IsMetadataField(name))
+		{
+			return new MergeMetadataFieldMerge(name, baseField?.Value, baseField?.ValueType, layers, values, valueTypes);
+		}
 		var rule = KindRules.GetListField(name);
 		if (rule != null)
 		{

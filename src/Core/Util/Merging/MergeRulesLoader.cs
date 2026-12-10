@@ -18,6 +18,12 @@ public static class MergeRulesLoader
 	/// </summary>
 	public const string CompatibilityFrameworkUUID = "67fbbd53-7c7d-4cfa-9409-6d737b4d92a9";
 
+	/// <summary>
+	/// The attribute Larian's toolkit stamps on LSX records with the editor version that saved them. Every base game RootTemplate
+	/// has it, and a mod that re-saves a template with a newer toolkit changes only this.
+	/// </summary>
+	public const string OriginalFileVersionField = "_OriginalFileVersion_";
+
 	private static readonly JsonSerializerOptions _jsonOptions = CreateJsonOptions();
 
 	private static JsonSerializerOptions CreateJsonOptions()
@@ -40,6 +46,16 @@ public static class MergeRulesLoader
 	private static MergeFieldLabel Label(string name, string label)
 	{
 		return new MergeFieldLabel { Name = name, Label = label };
+	}
+
+	/// <summary>
+	/// The rules for an LSX record kind, with the toolkit's file metadata ignored.
+	/// </summary>
+	private static MergeKindRules LsxKind(MergeRecordKind kind)
+	{
+		var rules = new MergeKindRules { Kind = kind };
+		rules.MetadataFields.Add(OriginalFileVersionField);
+		return rules;
 	}
 
 	private static MergeChildKeyRule ChildKey(string nodeId, string keyAttribute, string noun)
@@ -89,7 +105,7 @@ public static class MergeRulesLoader
 		stats.ListFields.Add(ListField("RemoveEvents", "remove events"));
 		rules.Kinds.Add(stats);
 
-		var lists = new MergeKindRules { Kind = MergeRecordKind.List };
+		var lists = LsxKind(MergeRecordKind.List);
 		lists.ListFields.Add(ListField("Spells", "spells"));
 		lists.ListFields.Add(ListField("Passives", "passives"));
 		lists.ListFields.Add(ListField("Skills", "skills"));
@@ -98,7 +114,7 @@ public static class MergeRulesLoader
 		lists.CooperativeFields.Add("MergedInto");
 		rules.Kinds.Add(lists);
 
-		var progression = new MergeKindRules { Kind = MergeRecordKind.Progression };
+		var progression = LsxKind(MergeRecordKind.Progression);
 		progression.ListFields.Add(ListField("PassivesAdded", "passives"));
 		progression.ListFields.Add(ListField("PassivesRemoved", "removed passives"));
 		var boosts = ListField("Boosts", "boosts");
@@ -110,20 +126,20 @@ public static class MergeRulesLoader
 		progression.ChildKeys.Add(ChildKey("SubClass", "Object", "subclasses"));
 		rules.Kinds.Add(progression);
 
-		var classDescription = new MergeKindRules { Kind = MergeRecordKind.ClassDescription };
+		var classDescription = LsxKind(MergeRecordKind.ClassDescription);
 		classDescription.ChildKeys.Add(ChildKey("Tags", "Object", "tags"));
 		rules.Kinds.Add(classDescription);
 
-		var feat = new MergeKindRules { Kind = MergeRecordKind.Feat };
+		var feat = LsxKind(MergeRecordKind.Feat);
 		feat.ListFields.Add(ListField("PassivesAdded", "passives"));
 		feat.ListFields.Add(ListField("Selectors", "choices", 0));
 		rules.Kinds.Add(feat);
 
-		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.ActionResource });
+		rules.Kinds.Add(LsxKind(MergeRecordKind.ActionResource));
 		rules.Kinds.Add(new MergeKindRules { Kind = MergeRecordKind.LocaHandle });
 
 		// Top-level attributes 3-way; each top-level child compared as a whole subtree.
-		var rootTemplate = new MergeKindRules { Kind = MergeRecordKind.RootTemplate };
+		var rootTemplate = LsxKind(MergeRecordKind.RootTemplate);
 		rootTemplate.FallbackChildKeyAttributes.AddRange(new[] { "UUID", "MapKey", "Object" });
 		rootTemplate.Labels.Add(Label("VisualTemplate", "appearance"));
 		rootTemplate.Labels.Add(Label("CharacterVisualResourceID", "appearance"));
@@ -152,7 +168,7 @@ public static class MergeRulesLoader
 		rules.Kinds.Add(rootTemplate);
 
 		// Attributes 3-way; children (Tags, colours, Visuals, Gods...) merged as sets by their Object GUID.
-		var race = new MergeKindRules { Kind = MergeRecordKind.Race };
+		var race = LsxKind(MergeRecordKind.Race);
 		race.CooperativeFields.Add("MergedInto");
 		race.FallbackChildKeyAttributes.AddRange(new[] { "Object", "UUID" });
 		race.ChildKeys.Add(ChildKey("Tags", "Object", "tags"));
@@ -204,6 +220,7 @@ public static class MergeRulesLoader
 			kind.ListFields ??= new List<MergeListFieldRule>();
 			kind.IdentityFields ??= new List<string>();
 			kind.CooperativeFields ??= new List<string>();
+			kind.MetadataFields ??= new List<string>();
 			kind.ChildKeys ??= new List<MergeChildKeyRule>();
 			kind.FallbackChildKeyAttributes ??= new List<string>();
 			kind.AppendFlagField ??= "";

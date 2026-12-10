@@ -21,7 +21,7 @@ public class MergePatchPipeline
 	/// <param name="modSources">The active mods in effective load order, without the merge patch itself.</param>
 	public List<MergeConflictSet> FindConflicts(IReadOnlyList<IMergeFileSource> baseSources, IReadOnlyList<IMergeFileSource> modSources, CancellationToken token = default)
 	{
-		var store = new LayeredRecordStore(baseSources, modSources);
+		var store = new LayeredRecordStore(baseSources, modSources, Engine.Rules);
 		return store.FindConflicts(token);
 	}
 

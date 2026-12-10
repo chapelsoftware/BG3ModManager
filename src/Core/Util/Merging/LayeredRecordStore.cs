@@ -20,6 +20,7 @@ public class LayeredRecordStore
 {
 	private readonly List<IMergeFileSource> _baseSources;
 	private readonly List<IMergeFileSource> _modSources;
+	private readonly MergeRules _rules;
 
 	private class FileIndex
 	{
@@ -38,10 +39,12 @@ public class LayeredRecordStore
 
 	/// <param name="baseGameSources">The base game paks, in layer order (Shared, Gustav, GustavX...).</param>
 	/// <param name="modSources">The active mods, in effective load order, without the merge patch itself.</param>
-	public LayeredRecordStore(IEnumerable<IMergeFileSource> baseGameSources, IEnumerable<IMergeFileSource> modSources)
+	/// <param name="rules">The merge rules, for the metadata fields that don't make versions differ. Defaults to MergeRulesLoader.CreateDefault.</param>
+	public LayeredRecordStore(IEnumerable<IMergeFileSource> baseGameSources, IEnumerable<IMergeFileSource> modSources, MergeRules rules = null)
 	{
 		_baseSources = baseGameSources?.Where(x => x != null).ToList() ?? new List<IMergeFileSource>();
 		_modSources = modSources?.Where(x => x != null).ToList() ?? new List<IMergeFileSource>();
+		_rules = rules ?? MergeRulesLoader.CreateDefault();
 	}
 
 	/// <summary>
@@ -167,6 +170,7 @@ public class LayeredRecordStore
 		}
 
 		var first = definitions[0].Record;
+		var metadataFields = _rules.GetKindRules(first.Kind)?.MetadataFields;
 		var conflict = new MergeConflictSet
 		{
 			Kind = first.Kind,
@@ -186,8 +190,8 @@ public class LayeredRecordStore
 			if (!started)
 			{
 				var candidate = Resolve(effective, group.Select(x => x.Record));
-				// A mod that defines the record without changing it doesn't compete: fold it into the base.
-				if (effective != null && AreEquivalent(candidate, effective))
+				// A mod that defines the record without changing it (metadata aside) doesn't compete: fold it into the base.
+				if (effective != null && AreEquivalent(candidate, effective, metadataFields))
 				{
 					conflict.BaseModUUIDs.Add(mod.ModUUID);
 					continue;
@@ -284,14 +288,30 @@ public class LayeredRecordStore
 	/// True if the records mean the same to the game: same type, using, field values (in any order) and children
 	/// (in order). Source paths and LSX value types are ignored.
 	/// </summary>
-	public static bool AreEquivalent(MergeRecord a, MergeRecord b)
+	public static bool AreEquivalent(MergeRecord a, MergeRecord b) => AreEquivalent(a, b, null);
+
+	/// <summary>
+	/// True if the records mean the same to the game, as AreEquivalent(a, b), not counting the named attributes of the records themselves
+	/// (e.g. MergeKindRules.MetadataFields). Children's attributes are all compared.
+	/// </summary>
+	/// <param name="ignoredFields">Record attributes to leave out of the comparison. Optional.</param>
+	public static bool AreEquivalent(MergeRecord a, MergeRecord b, ICollection<string> ignoredFields)
 	{
 		if (a == null || b == null)
 		{
 			return a == b;
 		}
 		return a.Kind == b.Kind && a.Key == b.Key && a.Type == b.Type && a.Using == b.Using
-			&& FieldsEqual(a.Fields, b.Fields) && ChildrenEqual(a.Children, b.Children);
+			&& FieldsEqual(WithoutFields(a.Fields, ignoredFields), WithoutFields(b.Fields, ignoredFields)) && ChildrenEqual(a.Children, b.Children);
+	}
+
+	private static List<MergeField> WithoutFields(List<MergeField> fields, ICollection<string> ignoredFields)
+	{
+		if (ignoredFields == null || ignoredFields.Count == 0)
+		{
+			return fields;
+		}
+		return fields.Where(x => !ignoredFields.Contains(x.Name)).ToList();
 	}
 
 	private static bool FieldsEqual(List<MergeField> a, List<MergeField> b)
