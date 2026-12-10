@@ -303,6 +303,12 @@ public partial class MainViewControl : MainViewControlViewBase
 		this.BindCommand(ViewModel, vm => vm.ToggleUpdatesViewCommand, view => view.UpdateViewToggleButton);
 
 		this.BindCommand(ViewModel, vm => vm.Keys.Save.Command, view => view.SaveButton);
+
+		this.OneWayBind(ViewModel, vm => vm.MergePatch.BannerVisibility, view => view.MergePatchBanner.Visibility);
+		this.OneWayBind(ViewModel, vm => vm.MergePatch.BannerText, view => view.MergePatchBannerTextBlock.Text);
+		this.OneWayBind(ViewModel, vm => vm.MergePatch.BannerToolTip, view => view.MergePatchBanner.ToolTip);
+		this.BindCommand(ViewModel, vm => vm.MergePatch.RebuildCommand, view => view.MergePatchBannerRebuildButton);
+		this.BindCommand(ViewModel, vm => vm.MergePatch.DisableCommand, view => view.MergePatchBannerDisableButton);
 		this.BindCommand(ViewModel, vm => vm.Keys.SaveAs.Command, view => view.SaveAsButton);
 		this.BindCommand(ViewModel, vm => vm.Keys.NewOrder.Command, view => view.AddNewOrderButton);
 		this.BindCommand(ViewModel, vm => vm.Keys.ExportOrderToGame.Command, view => view.ExportToModSettingsButton);

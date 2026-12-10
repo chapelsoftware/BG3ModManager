@@ -701,16 +701,39 @@ public class MergePatchService : ReactiveObject
 		return result;
 	}
 
-	private void WritePatch(string uuid, MergePatchAnalysis analysis, MergePatchBuildResult result, CancellationToken token)
+	private static List<MergePatchDependency> GetDependencies(IEnumerable<MergePatchSourceMod> contributors)
 	{
-		var contributors = analysis.GetContributingMods();
-		var dependencies = contributors.Select(x => new MergePatchDependency
+		return contributors.Select(x => new MergePatchDependency
 		{
 			UUID = x.UUID,
 			Folder = x.Folder,
 			Name = x.Name,
 			Version64 = x.Version64
 		}).ToList();
+	}
+
+	/// <summary>
+	/// The files a build would write for the analysis, without writing anything (for "View Output Files"). Leaves out the build info.
+	/// </summary>
+	public Dictionary<string, string> PreviewFiles(MergePatchAnalysis analysis)
+	{
+		var uuid = String.IsNullOrEmpty(Settings?.MergePatchUUID) ? Guid.Empty.ToString() : Settings.MergePatchUUID;
+		var version = InstalledManifest != null && IsOwnPatch(InstalledManifest) ? InstalledManifest.Version64 : MergePatchLayout.InitialVersion;
+		var identity = MergePatchLayout.CreateIdentity(uuid, version, GetDependencies(analysis.GetContributingMods()));
+		var manifest = new MergePatchManifest
+		{
+			GeneratorVersion = GeneratorVersion ?? "",
+			OrderHash = MergePatchFileBuilder.ComputeOrderHash(analysis.Inputs.Select(x => x.UUID))
+		};
+		manifest.Inputs.Add(new MergePatchInput { ModUUID = MergeRecordLayer.BaseGameUUID, ModName = "Base Game", Fingerprint = analysis.BaseGameFingerprint });
+		manifest.Inputs.AddRange(analysis.Inputs.Select(ToManifestInput));
+		return Pipeline.BuildFiles(analysis.Results, identity, manifest);
+	}
+
+	private void WritePatch(string uuid, MergePatchAnalysis analysis, MergePatchBuildResult result, CancellationToken token)
+	{
+		var contributors = analysis.GetContributingMods();
+		var dependencies = GetDependencies(contributors);
 
 		var decisions = GetDecisionsSnapshot();
 		var buildInfo = new MergePatchBuildInfo

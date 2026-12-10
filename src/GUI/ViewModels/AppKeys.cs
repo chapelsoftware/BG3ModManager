@@ -120,6 +120,15 @@ public class AppKeys : ReactiveObject
 	[MenuSettings("Tools", "Show Mod Conflicts...", Tooltip = "List files that more than one active mod provides, and which mod's file the game uses")]
 	public Hotkey ShowModConflicts { get; private set; } = new Hotkey(Key.K, ModifierKeys.Control | ModifierKeys.Shift);
 
+	[MenuSettings("Tools", "Merge Patch...", Tooltip = "Combine the changes several mods make to the same game data into a generated patch mod that loads last")]
+	public Hotkey ShowMergePatch { get; private set; } = new Hotkey(Key.M, ModifierKeys.Control);
+
+	[MenuSettings("Tools", "Export Merge Patch...", Tooltip = "Save the merge patch and the list of mods it was built from, for the other players in a multiplayer game")]
+	public Hotkey ExportMergePatch { get; private set; } = new Hotkey(Key.None);
+
+	[MenuSettings("Tools", "Import Merge Patch...", Tooltip = "Install a merge patch another player exported, and check it matches your mods")]
+	public Hotkey ImportMergePatch { get; private set; } = new Hotkey(Key.None);
+
 	[MenuSettings("Tools", "Download & Extract the Script Extender...")]
 	public Hotkey DownloadScriptExtender { get; private set; } = new Hotkey(Key.T, ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Alt);
 

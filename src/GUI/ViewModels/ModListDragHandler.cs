@@ -69,7 +69,7 @@ public class ModListDragHandler : DefaultDragHandler
 			dragInfo.Data = null;
 			if (dragInfo.SourceCollection == _viewModel.ActiveMods)
 			{
-				var selected = _viewModel.ActiveMods.Where(x => x.IsSelected && x.Visibility == Visibility.Visible);
+				var selected = _viewModel.ActiveMods.Where(x => x.IsSelected && x.Visibility == Visibility.Visible && x.CanDrag);
 				dragInfo.Data = selected;
 			}
 			else if (dragInfo.SourceCollection == _viewModel.InactiveMods)

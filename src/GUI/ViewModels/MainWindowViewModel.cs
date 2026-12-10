@@ -169,6 +169,7 @@ public class MainWindowViewModel : BaseHistoryViewModel, IActivatableViewModel, 
 	public ReadOnlyObservableCollection<DivinityModData> ForceLoadedMods => _forceLoadedMods;
 
 	public ModConflictService ModConflicts { get; private set; }
+	public MergePatchViewData MergePatch { get; private set; }
 	private bool _alertModConflicts = false;
 
 	private readonly ReadOnlyObservableCollection<DivinityModData> _userMods;
@@ -2538,6 +2539,7 @@ Directory the zip will be extracted to:
 
 			_alertModConflicts = true;
 			CheckForModConflicts();
+			MergePatch.OnModsLoaded();
 
 			if (AppSettings.FeatureEnabled("ScriptExtender"))
 			{
@@ -2934,6 +2936,12 @@ Directory the zip will be extracted to:
 					}
 				}
 			}
+			// Rebuilds the merge patch first if it's out of date
+			if (!await MergePatch.PrepareForExportAsync())
+			{
+				return false;
+			}
+
 			string outputPath = Path.Combine(SelectedProfile.Folder, "modsettings.lsx");
 			var finalOrder = DivinityModDataLoader.BuildOutputList(SelectedModOrder.Order, mods.Items, Settings.AutoAddDependenciesWhenExporting, outputAdventureMod);
 			var result = await DivinityModDataLoader.ExportModSettingsToFileAsync(SelectedProfile.Folder, finalOrder);
@@ -3162,6 +3170,14 @@ Directory the zip will be extracted to:
 				return Disposable.Empty;
 			});
 		}
+	}
+
+	/// <summary>
+	/// Adds the generated merge patch to the mod list, or replaces it after a rebuild.
+	/// </summary>
+	public void AddMergePatchMod(DivinityModData mod, bool toActiveList)
+	{
+		AddImportedMod(mod, toActiveList);
 	}
 
 	private void AddImportedMod(DivinityModData mod, bool? toActiveList = null)
@@ -4888,6 +4904,8 @@ Directory the zip will be extracted to:
 	{
 		_updateOrderTask?.Dispose();
 
+		MergePatch.PinPatchInActiveList();
+
 		if (SelectedModOrder != null)
 		{
 			SelectedModOrder.Order.Clear();
@@ -4897,6 +4915,7 @@ Directory the zip will be extracted to:
 		if (!IsRefreshing)
 		{
 			CheckForModConflicts();
+			MergePatch.CheckState();
 		}
 	}
 
@@ -4945,6 +4964,7 @@ Directory the zip will be extracted to:
 
 		this.ModUpdatesViewData = new ModUpdatesViewData(this);
 
+		MergePatch = new MergePatchViewData(this);
 		ModConflicts = new ModConflictService();
 		ModConflicts.WhenAnyValue(x => x.Report).Skip(1).Subscribe(OnModConflictsChecked);
 		this.WhenAnyValue(x => x.Settings.EnableConflictDetection, x => x.Settings.AutoAddDependenciesWhenExporting, x => x.SelectedAdventureMod)

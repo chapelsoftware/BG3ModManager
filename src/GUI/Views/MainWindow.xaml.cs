@@ -36,6 +36,7 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 	public AboutWindow AboutWindow { get; private set; }
 	public VersionGeneratorWindow VersionGeneratorWindow { get; private set; }
 	public ModConflictsWindow ModConflictsWindow { get; private set; }
+	public MergePatchWindow MergePatchWindow { get; private set; }
 	public AppUpdateWindow UpdateWindow { get; private set; }
 	public HelpWindow HelpWindow { get; private set; }
 
@@ -339,6 +340,10 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 		{
 			ResourceLocator.SetColorScheme(ModConflictsWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
 		}
+		if (MergePatchWindow != null)
+		{
+			ResourceLocator.SetColorScheme(MergePatchWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
+		}
 		if (UpdateWindow != null)
 		{
 			ResourceLocator.SetColorScheme(UpdateWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
@@ -494,6 +499,50 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 				{
 					ModConflictsWindow.Activate();
 				}
+			});
+
+			ViewModel.Keys.ShowMergePatch.AddAction(() =>
+			{
+				if (MergePatchWindow == null)
+				{
+					MergePatchWindow = new MergePatchWindow(ViewModel.MergePatch);
+					ResourceLocator.SetColorScheme(MergePatchWindow.Resources, !ViewModel.Settings.DarkThemeEnabled ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
+					ViewModel.Settings.WhenAnyValue(x => x.EnableMergePatch).BindTo(MergePatchWindow.ViewModel, vm => vm.IsEnabled);
+				}
+
+				if (!MergePatchWindow.IsVisible)
+				{
+					MergePatchWindow.Show();
+					MergePatchWindow.Owner = this;
+				}
+				else
+				{
+					MergePatchWindow.Activate();
+				}
+			});
+
+			ViewModel.Keys.ExportMergePatch.AddAction(() =>
+			{
+				if (ViewModel.MergePatch.ExportPatch(this, out var message))
+				{
+					ViewModel.ShowAlert(message, AlertType.Success, 30);
+				}
+				else if (!String.IsNullOrEmpty(message))
+				{
+					ViewModel.ShowAlert(message, AlertType.Danger, 30);
+				}
+			});
+
+			ViewModel.Keys.ImportMergePatch.AddAction(() =>
+			{
+				RxApp.MainThreadScheduler.ScheduleAsync(async (sch, cts) =>
+				{
+					var message = await ViewModel.MergePatch.ImportPatchAsync(this);
+					if (!String.IsNullOrEmpty(message))
+					{
+						ViewModel.ShowAlert(message, AlertType.Info, 30);
+					}
+				});
 			});
 
 			this.WhenAnyValue(x => x.ViewModel.MainProgressValue).BindTo(this, view => view.TaskbarItemInfo.ProgressValue);
