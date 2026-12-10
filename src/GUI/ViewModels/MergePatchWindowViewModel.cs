@@ -1,4 +1,5 @@
-﻿using DivinityModManager.Controls;
+﻿using DivinityModManager.AppServices;
+using DivinityModManager.Controls;
 using DivinityModManager.Models.Merging;
 using DivinityModManager.Util;
 using DivinityModManager.Util.Merging;
