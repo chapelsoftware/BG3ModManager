@@ -35,6 +35,7 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 	public SettingsWindow SettingsWindow { get; private set; }
 	public AboutWindow AboutWindow { get; private set; }
 	public VersionGeneratorWindow VersionGeneratorWindow { get; private set; }
+	public ModConflictsWindow ModConflictsWindow { get; private set; }
 	public AppUpdateWindow UpdateWindow { get; private set; }
 	public HelpWindow HelpWindow { get; private set; }
 
@@ -334,6 +335,10 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 		{
 			ResourceLocator.SetColorScheme(VersionGeneratorWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
 		}
+		if (ModConflictsWindow != null)
+		{
+			ResourceLocator.SetColorScheme(ModConflictsWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
+		}
 		if (UpdateWindow != null)
 		{
 			ResourceLocator.SetColorScheme(UpdateWindow.Resources, !darkMode ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
@@ -467,6 +472,27 @@ public partial class MainWindow : AdonisWindow, IViewFor<MainWindowViewModel>, I
 				else
 				{
 					VersionGeneratorWindow.Hide();
+				}
+			});
+
+			ViewModel.Keys.ShowModConflicts.AddAction(() =>
+			{
+				if (ModConflictsWindow == null)
+				{
+					ModConflictsWindow = new ModConflictsWindow();
+					ResourceLocator.SetColorScheme(ModConflictsWindow.Resources, !ViewModel.Settings.DarkThemeEnabled ? DivinityApp.LightTheme : DivinityApp.DarkTheme);
+					ViewModel.ModConflicts.WhenAnyValue(x => x.Report).BindTo(ModConflictsWindow.ViewModel, vm => vm.Report);
+					ViewModel.Settings.WhenAnyValue(x => x.EnableConflictDetection).BindTo(ModConflictsWindow.ViewModel, vm => vm.IsEnabled);
+				}
+
+				if (!ModConflictsWindow.IsVisible)
+				{
+					ModConflictsWindow.Show();
+					ModConflictsWindow.Owner = this;
+				}
+				else
+				{
+					ModConflictsWindow.Activate();
 				}
 			});
 
